@@ -1,12 +1,10 @@
 const express = require('express');
-const router = express.Router();
-const usuarioController = require('../controllers/usuarioController');
+const authRoutes = require('./authRoutes');
+const clienteRoutes = require('./clienteRoutes');
 
-router.get('/', usuarioController.listarUsuarios);
-router.get('/:id', usuarioController.buscarUsuario);
-router.post('/registro', usuarioController.registrarUsuario);
-router.post('/login', usuarioController.loginUsuario);
-router.put('/:id', usuarioController.atualizarUsuario);
-router.delete('/:id', usuarioController.deletarUsuario);
+const router = express.Router();
+
+router.use(authRoutes);
+router.use(clienteRoutes);
 
 module.exports = router;

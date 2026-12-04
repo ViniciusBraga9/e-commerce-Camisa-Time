@@ -1,12 +1,20 @@
-const express = require("express")
-const router = express.Router();
-const produtoController = require = ("../controllers/produtoController");
+const express = require('express');
+const {
+  listarProdutos,
+  buscarProduto,
+  criarProduto,
+  atualizarProduto,
+  deletarProduto,
+} = require('../controllers/produtoController');
+const { autenticar, autorizar } = require('../middleware/authMiddleware');
 
-router.get('/', produtoController.listarProdutos);
-router.get("/:id", produtoController.buscarProduto);
-router.post('id', produtoController.criarProduto);
-router.put('/id', produtoController.atualizarPrduto);
-router.put('/:id', produtoController.atualizarPrduto);
-router.delete("/:id",produtoController.deletarProduto);
+const router = express.Router();
+
+router.get('/', listarProdutos);
+router.get('/:id', buscarProduto);
+router.post('/', autenticar, autorizar('admin'), criarProduto);
+router.post('/:id', autenticar, autorizar('admin'), atualizarProduto);
+router.put('/:id', autenticar, autorizar('admin'), atualizarProduto);
+router.delete('/:id', autenticar, autorizar('admin'), deletarProduto);
 
 module.exports = router;
