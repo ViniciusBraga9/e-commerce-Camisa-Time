@@ -1,53 +1,39 @@
-import { useState } from 'react'
-import { useLoja } from '../../context/LojaContext'
+import { useEffect, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { moeda } from '../../services/banco'
-import { criarProduto, editarProduto, excluirProduto } from '../../services/admin'
+import { listarProdutos, criarProduto, editarProduto, excluirProduto } from '../../services/admin'
 import { Caminho, Erro } from '../../components/Interface'
 import Icone from '../../components/Icone'
-import { NavLink } from 'react-router-dom'
 
-const MODELOS = ['Titular', 'Visitante', 'Retrô', 'Casual']
 const TAMANHOS = ['P', 'M', 'G', 'GG']
 
 function camposVazios() {
-  return { id: '', time: '', modelo: '', temporada: '', liga: '', preco: '', descricao: '', estoqueP: '0', estoqueM: '0', estoqueG: '0', estoqueGG: '0' }
+  return { nome: '', time: '', preco: '', descricao: '', estoque: '0', tamanhos: TAMANHOS.join(', ') }
 }
 
 function produtoParaCampos(p) {
   return {
-    id: p.id,
-    time: p.time,
-    modelo: p.modelo,
-    temporada: p.temporada,
-    liga: p.liga,
-    preco: (p.preco / 100).toFixed(2),
-    descricao: p.descricao,
-    estoqueP: String(p.estoque.P),
-    estoqueM: String(p.estoque.M),
-    estoqueG: String(p.estoque.G),
-    estoqueGG: String(p.estoque.GG),
+    nome: p.nome || '',
+    time: p.time || '',
+    preco: String(p.preco || ''),
+    descricao: p.descricao || '',
+    estoque: String(p.estoque || 0),
+    tamanhos: (p.tamanhos || []).join(', '),
   }
 }
 
 function camposParaDados(campos) {
   return {
-    id: campos.id,
+    nome: campos.nome,
     time: campos.time,
-    modelo: campos.modelo,
-    temporada: campos.temporada,
-    liga: campos.liga,
-    preco: Math.round(parseFloat(campos.preco) * 100),
+    preco: parseFloat(campos.preco) || 0,
     descricao: campos.descricao,
-    estoque: {
-      P: parseInt(campos.estoqueP, 10) || 0,
-      M: parseInt(campos.estoqueM, 10) || 0,
-      G: parseInt(campos.estoqueG, 10) || 0,
-      GG: parseInt(campos.estoqueGG, 10) || 0,
-    },
+    estoque: parseInt(campos.estoque, 10) || 0,
+    tamanhos: campos.tamanhos.split(',').map((t) => t.trim()).filter(Boolean),
   }
 }
 
-function FormProduto({ inicial, categorias, onSalvar, onCancelar, novo }) {
+function FormProduto({ inicial, onSalvar, onCancelar, novo }) {
   const [campos, setCampos] = useState(inicial)
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -72,50 +58,31 @@ function FormProduto({ inicial, categorias, onSalvar, onCancelar, novo }) {
     <form className="form-admin" onSubmit={submeter} noValidate>
       <div className="form-linha">
         <div className="campo">
-          <label htmlFor="prod-id">Identificador (slug)</label>
-          <input id="prod-id" name="id" value={campos.id} onChange={mudar} disabled={!novo} placeholder="ex: flamengo-2" />
+          <label htmlFor="prod-nome">Nome</label>
+          <input id="prod-nome" name="nome" value={campos.nome} onChange={mudar} placeholder="ex: Camisa Flamengo 2025" />
         </div>
         <div className="campo">
           <label htmlFor="prod-time">Time</label>
           <input id="prod-time" name="time" value={campos.time} onChange={mudar} placeholder="ex: Flamengo" />
         </div>
-        <div className="campo">
-          <label htmlFor="prod-modelo">Modelo</label>
-          <input id="prod-modelo" name="modelo" list="modelos-lista" value={campos.modelo} onChange={mudar} placeholder="ex: Titular" />
-          <datalist id="modelos-lista">
-            {MODELOS.map((m) => <option key={m} value={m} />)}
-          </datalist>
-        </div>
-        <div className="campo">
-          <label htmlFor="prod-temporada">Temporada</label>
-          <input id="prod-temporada" name="temporada" value={campos.temporada} onChange={mudar} placeholder="ex: 2026" />
-        </div>
       </div>
       <div className="form-linha">
         <div className="campo">
-          <label htmlFor="prod-liga">Categoria</label>
-          <select id="prod-liga" name="liga" value={campos.liga} onChange={mudar}>
-            <option value="">— selecione —</option>
-            {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-          </select>
+          <label htmlFor="prod-preco">Preço (R$)</label>
+          <input id="prod-preco" name="preco" type="number" min="0" step="0.01" value={campos.preco} onChange={mudar} placeholder="299.90" />
         </div>
         <div className="campo">
-          <label htmlFor="prod-preco">Preço (R$)</label>
-          <input id="prod-preco" name="preco" type="number" min="0" step="0.01" value={campos.preco} onChange={mudar} placeholder="249.90" />
+          <label htmlFor="prod-estoque">Estoque</label>
+          <input id="prod-estoque" name="estoque" type="number" min="0" step="1" value={campos.estoque} onChange={mudar} />
         </div>
+      </div>
+      <div className="campo">
+        <label htmlFor="prod-tamanhos">Tamanhos (separados por vírgula)</label>
+        <input id="prod-tamanhos" name="tamanhos" value={campos.tamanhos} onChange={mudar} placeholder="P, M, G, GG" />
       </div>
       <div className="campo">
         <label htmlFor="prod-descricao">Descrição</label>
         <textarea id="prod-descricao" name="descricao" rows={2} value={campos.descricao} onChange={mudar} />
-      </div>
-      <div className="form-estoque">
-        <span className="rotulo">Estoque por tamanho</span>
-        {TAMANHOS.map((tam) => (
-          <div key={tam} className="campo campo-tam">
-            <label htmlFor={`prod-est-${tam}`}>{tam}</label>
-            <input id={`prod-est-${tam}`} name={`estoque${tam}`} type="number" min="0" step="1" value={campos[`estoque${tam}`]} onChange={mudar} />
-          </div>
-        ))}
       </div>
       <Erro>{erro}</Erro>
       <div className="acoes">
@@ -131,18 +98,24 @@ function FormProduto({ inicial, categorias, onSalvar, onCancelar, novo }) {
 }
 
 export default function AdminProdutos() {
-  const { banco, alterar } = useLoja()
+  const [produtos, setProdutos] = useState([])
+  const [carregando, setCarregando] = useState(true)
   const [formAberto, setFormAberto] = useState(null)
   const [confirmar, setConfirmar] = useState(null)
   const [erroExcluir, setErroExcluir] = useState('')
 
-  function abrirNovo() {
-    setFormAberto('novo')
-    setConfirmar(null)
+  async function carregar() {
+    try {
+      const res = await listarProdutos()
+      setProdutos(res.dados || res)
+    } catch { /* vazio */ }
+    setCarregando(false)
   }
 
-  function abrirEditar(produto) {
-    setFormAberto(produto.id)
+  useEffect(() => { carregar() }, [])
+
+  function abrirNovo() {
+    setFormAberto('novo')
     setConfirmar(null)
   }
 
@@ -150,25 +123,31 @@ export default function AdminProdutos() {
     setFormAberto(null)
   }
 
-  function salvarNovo(dados) {
-    alterar((b) => criarProduto(b, dados))
+  async function salvarNovo(dados) {
+    await criarProduto(dados)
     setFormAberto(null)
+    carregar()
   }
 
-  function salvarEdicao(id, dados) {
-    alterar((b) => editarProduto(b, id, dados))
+  async function salvarEdicao(id, dados) {
+    await editarProduto(id, dados)
     setFormAberto(null)
+    carregar()
   }
 
-  function excluir(id) {
+  async function excluir(id) {
     setErroExcluir('')
     try {
-      alterar((b) => excluirProduto(b, id))
+      await excluirProduto(id)
       setConfirmar(null)
+      carregar()
     } catch (falha) {
       setErroExcluir(falha.message)
     }
   }
+
+  if (carregando)
+    return <div className="container pagina"><div className="carregando" aria-hidden="true"><span /></div></div>
 
   return (
     <div className="container pagina">
@@ -191,91 +170,78 @@ export default function AdminProdutos() {
       {formAberto === 'novo' && (
         <div className="form-admin-bloco">
           <h2 className="form-admin-titulo">Novo produto</h2>
-          <FormProduto
-            inicial={camposVazios()}
-            categorias={banco.categorias}
-            onSalvar={salvarNovo}
-            onCancelar={fechar}
-            novo
-          />
+          <FormProduto inicial={camposVazios()} onSalvar={salvarNovo} onCancelar={fechar} novo />
         </div>
       )}
 
       <div className="admin-tabela">
         <div className="admin-tabela-cabecalho">
           <span>Produto</span>
-          <span>Categoria</span>
+          <span>Time</span>
           <span>Preço</span>
-          <span>Estoque total</span>
+          <span>Estoque</span>
           <span />
         </div>
-        {banco.produtos.map((produto) => {
-          const estoqueTotal = Object.values(produto.estoque).reduce((s, v) => s + v, 0)
-          const cat = banco.categorias.find((c) => c.id === produto.liga)
-          return (
-            <div key={produto.id}>
-              <div className="admin-linha">
-                <div className="admin-produto-info">
-                  <img src={produto.imagem} alt="" className="admin-thumb" />
-                  <div>
-                    <strong>{produto.time}</strong>
-                    <small>{produto.modelo} · {produto.temporada}</small>
-                  </div>
+        {produtos.map((produto) => (
+          <div key={produto._id}>
+            <div className="admin-linha">
+              <div className="admin-produto-info">
+                <div>
+                  <strong>{produto.nome}</strong>
                 </div>
-                <span>{cat?.nome || produto.liga}</span>
-                <span>{moeda(produto.preco)}</span>
-                <span className={estoqueTotal === 0 ? 'admin-sem-estoque' : ''}>{estoqueTotal} un.</span>
-                <div className="admin-acoes">
-                  <button
-                    className="icone-link"
-                    title="Editar produto"
-                    onClick={() => formAberto === produto.id ? fechar() : abrirEditar(produto)}
-                  >
-                    <Icone nome="lapis" tamanho={17} />
+              </div>
+              <span>{produto.time}</span>
+              <span>{moeda(produto.preco)}</span>
+              <span>{produto.estoque} un.</span>
+              <div className="admin-acoes">
+                <button
+                  className="icone-link"
+                  title="Editar produto"
+                  onClick={() => formAberto === produto._id ? fechar() : setFormAberto(produto._id)}
+                >
+                  <Icone nome="lapis" tamanho={17} />
+                </button>
+                <button
+                  className="icone-link"
+                  title="Excluir produto"
+                  onClick={() => { setConfirmar(produto._id); setFormAberto(null) }}
+                >
+                  <Icone nome="lixeira" tamanho={17} />
+                </button>
+              </div>
+            </div>
+
+            {formAberto === produto._id && (
+              <div className="form-admin-bloco">
+                <h2 className="form-admin-titulo">Editar produto</h2>
+                <FormProduto
+                  inicial={produtoParaCampos(produto)}
+                  onSalvar={(dados) => salvarEdicao(produto._id, dados)}
+                  onCancelar={fechar}
+                  novo={false}
+                />
+              </div>
+            )}
+
+            {confirmar === produto._id && (
+              <div className="confirmacao-exclusao">
+                <strong>Excluir &ldquo;{produto.nome}&rdquo;?</strong>
+                <p className="suave">Esta ação não pode ser desfeita.</p>
+                <Erro>{erroExcluir}</Erro>
+                <div className="acoes">
+                  <button className="botao" onClick={() => excluir(produto._id)}>
+                    Confirmar exclusão
                   </button>
-                  <button
-                    className="icone-link"
-                    title="Excluir produto"
-                    onClick={() => { setConfirmar(produto.id); setFormAberto(null) }}
-                  >
-                    <Icone nome="lixeira" tamanho={17} />
+                  <button className="botao secundario" onClick={() => setConfirmar(null)}>
+                    Cancelar
                   </button>
                 </div>
               </div>
+            )}
+          </div>
+        ))}
 
-              {formAberto === produto.id && (
-                <div className="form-admin-bloco">
-                  <h2 className="form-admin-titulo">Editar produto</h2>
-                  <FormProduto
-                    inicial={produtoParaCampos(produto)}
-                    categorias={banco.categorias}
-                    onSalvar={(dados) => salvarEdicao(produto.id, dados)}
-                    onCancelar={fechar}
-                    novo={false}
-                  />
-                </div>
-              )}
-
-              {confirmar === produto.id && (
-                <div className="confirmacao-exclusao">
-                  <strong>Excluir &ldquo;{produto.time} — {produto.modelo}&rdquo;?</strong>
-                  <p className="suave">Esta ação não pode ser desfeita.</p>
-                  <Erro>{erroExcluir}</Erro>
-                  <div className="acoes">
-                    <button className="botao" onClick={() => excluir(produto.id)}>
-                      Confirmar exclusão
-                    </button>
-                    <button className="botao secundario" onClick={() => setConfirmar(null)}>
-                      Cancelar
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )
-        })}
-
-        {!banco.produtos.length && (
+        {!produtos.length && (
           <p className="admin-vazio">Nenhum produto cadastrado.</p>
         )}
       </div>

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useLoja } from '../context/LojaContext'
-import { listarProdutos } from '../services/banco'
+import { listarProdutos } from '../services/admin'
 import { Caminho, Erro } from '../components/Interface'
 import { GradeProdutos, Ligas } from '../components/Vitrine'
 import Icone from '../components/Icone'
@@ -9,7 +8,6 @@ import Icone from '../components/Icone'
 const POR_PAGINA = 4
 
 export default function Catalogo() {
-  const { banco } = useLoja()
   const [params, setParams] = useSearchParams()
   const [consulta, setConsulta] = useState(null)
   const [tentativa, setTentativa] = useState(0)
@@ -20,9 +18,12 @@ export default function Catalogo() {
 
   useEffect(() => {
     let ativo = true
-    listarProdutos(banco.produtos, new URLSearchParams(query))
-      .then((itens) => {
-        if (ativo) setConsulta({ query, itens, tentativa })
+    const p = {}
+    const nome = params.get('q')
+    if (nome) p.nome = nome
+    listarProdutos(Object.keys(p).length ? p : null)
+      .then((res) => {
+        if (ativo) setConsulta({ query, itens: res.dados || res, tentativa })
       })
       .catch(() => {
         if (ativo)
@@ -31,7 +32,7 @@ export default function Catalogo() {
     return () => {
       ativo = false
     }
-  }, [banco.produtos, query, tentativa])
+  }, [query, tentativa])
 
   useEffect(() => {
     if (focar) busca.current?.focus()
@@ -55,7 +56,6 @@ export default function Catalogo() {
     Math.min(Number.parseInt(params.get('pagina'), 10) || 1, paginas),
   )
   const filtrosAtivos = ['q', 'modelo', 'preco', 'liga'].some((k) => params.get(k))
-  const modelos = [...new Set(banco.produtos.map((p) => p.modelo))]
 
   function mostrarResultados() {
     if (carregando)
@@ -136,32 +136,6 @@ export default function Catalogo() {
               onChange={(evento) => filtrar('q', evento.target.value)}
             />
           </div>
-        </div>
-        <div className="campo">
-          <label htmlFor="modelo">Modelo</label>
-          <select
-            id="modelo"
-            value={params.get('modelo') || ''}
-            onChange={(evento) => filtrar('modelo', evento.target.value)}
-          >
-            <option value="">Todos os modelos</option>
-            {modelos.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="faixa-preco">Preço</label>
-          <select
-            id="faixa-preco"
-            value={params.get('preco') || ''}
-            onChange={(evento) => filtrar('preco', evento.target.value)}
-          >
-            <option value="">Qualquer preço</option>
-            <option value="ate200">Até R$ 200</option>
-            <option value="200a250">Mais de R$ 200 até R$ 250</option>
-            <option value="acima250">Acima de R$ 250</option>
-          </select>
         </div>
       </div>
       <div className="resultado-linha" ref={resultados}>

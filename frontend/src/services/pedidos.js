@@ -1,135 +1,65 @@
-import { exigirCliente, novoId } from './banco'
+import { get, post } from './api'
 
-export function adicionarItem(banco, produtoId, tamanho, quantidade) {
-  const produto = banco.produtos.find((registro) => registro.id === produtoId)
-  const existente = banco.carrinho.find(
-    (linha) => linha.produtoId === produtoId && linha.tamanho === tamanho,
-  )
+export function adicionarItem(carrinho, produtos, produtoId, tamanho, quantidade) {
+  const produto = produtos.find((p) => p._id === produtoId)
+  if (!produto) throw new Error('Produto não encontrado.')
+  const existente = carrinho.find((l) => l.produtoId === produtoId && l.tamanho === tamanho)
   const total = (existente?.quantidade || 0) + quantidade
-  if (
-    !Number.isInteger(quantidade) ||
-    quantidade < 1 ||
-    !produto?.estoque[tamanho] ||
-    total > produto.estoque[tamanho]
-  ) {
+  if (!Number.isInteger(quantidade) || quantidade < 1 || total > (produto.estoque || 999)) {
     throw new Error('A quantidade supera o estoque desse tamanho. Confira seu carrinho.')
   }
-  if (existente) existente.quantidade = total
-  else banco.carrinho.push({ produtoId, tamanho, quantidade })
+  if (existente) {
+    return carrinho.map((l) =>
+      l.produtoId === produtoId && l.tamanho === tamanho ? { ...l, quantidade: total } : l,
+    )
+  }
+  return [...carrinho, { produtoId, tamanho, quantidade }]
 }
 
-export function mudarQuantidade(banco, produtoId, tamanho, quantidade) {
-  const item = banco.carrinho.find(
-    (linha) => linha.produtoId === produtoId && linha.tamanho === tamanho,
-  )
-  if (!item) throw new Error('Este item já foi removido do carrinho.')
+export function mudarQuantidade(carrinho, produtoId, tamanho, quantidade) {
   if (quantidade === 0) {
-    banco.carrinho = banco.carrinho.filter((linha) => linha !== item)
-    return
+    return carrinho.filter((l) => !(l.produtoId === produtoId && l.tamanho === tamanho))
   }
-  const produto = banco.produtos.find((registro) => registro.id === produtoId)
-  if (
-    !Number.isInteger(quantidade) ||
-    quantidade < 1 ||
-    quantidade > (produto?.estoque[tamanho] || 0)
-  ) {
-    throw new Error('Quantidade indisponível para esse tamanho.')
-  }
-  item.quantidade = quantidade
+  return carrinho.map((l) =>
+    l.produtoId === produtoId && l.tamanho === tamanho ? { ...l, quantidade } : l,
+  )
 }
 
-export function itensDoCarrinho(banco) {
-  return banco.carrinho.map((item) => {
-    const produto = banco.produtos.find((registro) => registro.id === item.produtoId)
+export function itensDoCarrinho(carrinho, produtos) {
+  return carrinho.map((item) => {
+    const produto = produtos.find((p) => p._id === item.produtoId)
     return {
       ...item,
-      nome: produto?.time || 'Camisa indisponível',
-      modelo: produto ? produto.modelo + ' · ' + produto.temporada : '',
-      imagem: produto?.imagem,
+      nome: produto?.nome || produto?.time || 'Camisa indisponível',
+      time: produto?.time || '',
+      imagem: produto?.imagem || '',
       preco: produto?.preco || 0,
-      estoque: produto?.estoque[item.tamanho] || 0,
+      estoque: produto?.estoque || 0,
     }
   })
 }
 
 export const totalItens = (itens) =>
-  itens.reduce((soma, linha) => soma + linha.preco * linha.quantidade, 0)
+  itens.reduce((soma, l) => soma + l.preco * l.quantidade, 0)
 
-export function criarPedido(banco, endereco, pagamento) {
-  const cliente = exigirCliente(banco)
-  const itens = itensDoCarrinho(banco)
-  if (!itens.length) throw new Error('Seu carrinho está vazio.')
-  if (!['Pix', 'Cartão'].includes(pagamento))
-    throw new Error('Escolha uma forma de pagamento.')
-  if (itens.some((linha) => linha.quantidade < 1 || linha.quantidade > linha.estoque)) {
-    throw new Error('O estoque mudou. Ajuste as quantidades no carrinho.')
-  }
-  // O pedido guarda os preços da compra, mesmo que o catálogo mude depois.
-  const id = 'C10-' + banco.proximoPedido
-  banco.proximoPedido += 1
-  banco.pedidos.unshift({
-    id,
-    clienteId: cliente.id,
-    destinatario: cliente.nome,
-    data: new Date().toISOString(),
-    status: 'Recebido',
-    itens,
-    endereco,
-    pagamento,
-    total: totalItens(itens),
-  })
-  for (const item of itens) {
-    const produto = banco.produtos.find((registro) => registro.id === item.produtoId)
-    produto.estoque[item.tamanho] -= item.quantidade
-  }
-  banco.carrinho = []
-  return id
+export async function criarPedido(carrinho) {
+  const produtos = carrinho.map((item) => ({
+    produtoId: item.produtoId,
+    quantidade: item.quantidade,
+    tamanho: item.tamanho,
+  }))
+  return post('/pedidos', { produtos })
 }
 
-export function cancelarPedido(banco, id) {
-  const cliente = exigirCliente(banco)
-  const pedido = banco.pedidos.find(
-    (registro) => registro.id === id && registro.clienteId === cliente.id,
-  )
-  if (pedido?.status !== 'Recebido')
-    throw new Error('Esse pedido já não pode ser cancelado.')
-  pedido.status = 'Cancelado'
-  for (const item of pedido.itens) {
-    const produto = banco.produtos.find((registro) => registro.id === item.produtoId)
-    if (produto)
-      produto.estoque[item.tamanho] =
-        (produto.estoque[item.tamanho] || 0) + item.quantidade
-  }
+export async function listarPedidos() {
+  return get('/pedidos')
 }
 
-export function podeAvaliar(banco, clienteId, produtoId) {
-  return banco.pedidos.some(
-    (pedido) =>
-      pedido.clienteId === clienteId &&
-      pedido.status === 'Entregue' &&
-      pedido.itens.some((linha) => linha.produtoId === produtoId),
-  )
+export async function buscarPedido(id) {
+  return get(`/pedidos/${id}`)
 }
 
-export function salvarAvaliacao(banco, produtoId, nota, mensagem) {
-  const cliente = exigirCliente(banco)
-  if (!podeAvaliar(banco, cliente.id, produtoId))
-    throw new Error('A avaliação é liberada após a entrega.')
-  if (!Number.isInteger(nota) || nota < 1 || nota > 5 || !mensagem.trim()) {
-    throw new Error('Escolha uma nota e escreva seu comentário.')
-  }
-  const anterior = banco.avaliacoes.find(
-    (avaliacao) =>
-      avaliacao.clienteId === cliente.id && avaliacao.produtoId === produtoId,
-  )
-  const dados = { nota, mensagem: mensagem.trim(), data: new Date().toISOString() }
-  if (anterior) Object.assign(anterior, dados)
-  else banco.avaliacoes.push({ id: novoId(), clienteId: cliente.id, produtoId, ...dados })
-}
-
-export function excluirAvaliacao(banco, id) {
-  const cliente = exigirCliente(banco)
-  banco.avaliacoes = banco.avaliacoes.filter(
-    (avaliacao) => !(avaliacao.id === id && avaliacao.clienteId === cliente.id),
-  )
+export async function cancelarPedido(id) {
+  const { patch } = await import('./api')
+  return patch(`/pedidos/${id}/cancelar`)
 }

@@ -1,19 +1,30 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useLoja } from '../context/LojaContext'
-import { dataCurta, moeda } from '../services/banco'
+import { moeda, dataCurta } from '../services/banco'
+import { listarPedidos } from '../services/pedidos'
 import { Caminho, Estado } from '../components/Interface'
 import Icone from '../components/Icone'
 import MenuCliente from '../components/MenuCliente'
 
 export default function Pedidos() {
-  const { banco, usuario } = useLoja()
-  const pedidos = banco.pedidos.filter((p) => p.clienteId === usuario.id)
+  const [pedidos, setPedidos] = useState([])
+  const [carregando, setCarregando] = useState(true)
+
+  useEffect(() => {
+    listarPedidos()
+      .then((dados) => setPedidos(Array.isArray(dados) ? dados : []))
+      .catch(() => setPedidos([]))
+      .finally(() => setCarregando(false))
+  }, [])
+
   return (
     <div className="container pagina">
       <Caminho atual="Meus pedidos" />
       <h1>Meus pedidos</h1>
       <MenuCliente />
-      {!pedidos.length ? (
+      {carregando ? (
+        <div className="carregando" aria-hidden="true"><span /></div>
+      ) : !pedidos.length ? (
         <Estado
           icone="caixa"
           titulo="Ainda sem pedidos"
@@ -22,13 +33,12 @@ export default function Pedidos() {
       ) : (
         <div className="lista-pedidos">
           {pedidos.map((p) => (
-            <Link className="pedido-linha" key={p.id} to={'/pedidos/' + p.id}>
-              <img src={p.itens[0].imagem} alt="" />
+            <Link className="pedido-linha" key={p._id} to={'/pedidos/' + p._id}>
               <div>
-                <strong>{p.id}</strong>
-                <small>{dataCurta(p.data)}</small>
+                <strong>{p._id.slice(-6).toUpperCase()}</strong>
+                <small>{dataCurta(p.createdAt)}</small>
               </div>
-              <span className={'status ' + p.status.toLowerCase()}>{p.status}</span>
+              <span className={'status ' + p.status}>{p.status}</span>
               <b>{moeda(p.total)}</b>
               <Icone nome="proximo" />
             </Link>

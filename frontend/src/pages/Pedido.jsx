@@ -1,55 +1,50 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
-import { useLoja } from '../context/LojaContext'
-import { dataCurta, moeda } from '../services/banco'
-import { cancelarPedido } from '../services/pedidos'
+import { moeda, dataCurta } from '../services/banco'
+import { buscarPedido, cancelarPedido } from '../services/pedidos'
 import { Caminho, Erro } from '../components/Interface'
-import { EnderecoTexto } from '../components/Endereco'
 import MenuCliente from '../components/MenuCliente'
 import Icone from '../components/Icone'
 import NaoEncontrada from './NaoEncontrada'
 
-const etapas = ['Recebido', 'Enviado', 'Entregue']
-
-function Detalhes({ pedido }) {
-  const { banco, alterar } = useLoja()
+function Detalhes({ pedido: inicial }) {
   const { state } = useLocation()
+  const [pedido, setPedido] = useState(inicial)
   const [confirmar, setConfirmar] = useState(false)
-  const [acompanhar, setAcompanhar] = useState(false)
   const [erro, setErro] = useState('')
-  function cancelar() {
+
+  async function cancelar() {
     try {
-      alterar((bancoAtual) => cancelarPedido(bancoAtual, pedido.id))
+      await cancelarPedido(pedido._id)
+      setPedido({ ...pedido, status: 'cancelado' })
       setConfirmar(false)
     } catch (falha) {
       setErro(falha.message)
     }
   }
+
+  const produtos = pedido.produtos || []
+
   return (
     <div className="container pagina">
-      <Caminho
-        atual={pedido.id}
-        anteriores={[{ nome: 'Meus pedidos', para: '/pedidos' }]}
-      />
-      {state?.confirmado && pedido.status === 'Recebido' && (
+      <Caminho atual={pedido._id.slice(-6).toUpperCase()} anteriores={[{ nome: 'Meus pedidos', para: '/pedidos' }]} />
+      {state?.confirmado && pedido.status === 'pendente' && (
         <p className="sucesso" role="status">
           <Icone nome="visto" tamanho={17} />
-          Compra simulada concluída.
+          Pedido realizado com sucesso.
         </p>
       )}
-      <h1>Pedido {pedido.id}</h1>
+      <h1>Pedido {pedido._id.slice(-6).toUpperCase()}</h1>
       <MenuCliente />
       <div className="duas-colunas">
         <section>
           <div className="pedido-status">
             <div className="titulo-linha">
               <h2>Status do pedido</h2>
-              <span className={'status ' + pedido.status.toLowerCase()}>
-                {pedido.status}
-              </span>
+              <span className={'status ' + pedido.status}>{pedido.status}</span>
             </div>
-            <p>Pedido realizado em {dataCurta(pedido.data)}.</p>
-            {pedido.status === 'Recebido' && !confirmar && (
+            <p>Pedido realizado em {dataCurta(pedido.createdAt)}.</p>
+            {pedido.status === 'pendente' && !confirmar && (
               <button className="link" onClick={() => setConfirmar(true)}>
                 Cancelar pedido
               </button>
@@ -58,10 +53,7 @@ function Detalhes({ pedido }) {
               <div className="confirmacao">
                 <strong>Confirmar o cancelamento deste pedido?</strong>
                 <div className="acoes">
-                  <button
-                    className="botao secundario"
-                    onClick={() => setConfirmar(false)}
-                  >
+                  <button className="botao secundario" onClick={() => setConfirmar(false)}>
                     Manter pedido
                   </button>
                   <button className="botao" onClick={cancelar}>
@@ -70,88 +62,30 @@ function Detalhes({ pedido }) {
                 </div>
               </div>
             )}
-            {pedido.status === 'Enviado' && (
-              <button
-                className="link"
-                aria-expanded={acompanhar}
-                onClick={() => setAcompanhar(!acompanhar)}
-              >
-                {acompanhar ? 'Fechar acompanhamento' : 'Acompanhar envio'}
-              </button>
-            )}
-            {acompanhar && pedido.status === 'Enviado' && (
-              <div className="rastreio">
-                <ol>
-                  {etapas.map((etapa, i) => (
-                    <li
-                      key={etapa}
-                      className={i <= etapas.indexOf(pedido.status) ? 'concluida' : ''}
-                    >
-                      {etapa}
-                      {etapa === 'Entregue' && ' · pendente'}
-                    </li>
-                  ))}
-                </ol>
-                <p>O pedido saiu para entrega no acompanhamento simulado.</p>
-              </div>
-            )}
-            {pedido.status === 'Cancelado' && (
-              <p role="status">Pedido cancelado. As unidades voltaram ao estoque.</p>
-            )}
             <Erro>{erro}</Erro>
           </div>
-          <h2 className="subsecao">Camisas do pedido</h2>
+          <h2 className="subsecao">Itens do pedido</h2>
           <div className="lista-itens">
-            {pedido.itens.map((i) => (
-              <article className="linha-item" key={i.produtoId + i.tamanho}>
-                <Link
-                  className="mini-foto"
-                  to={
-                    banco.produtos.some((produto) => produto.id === i.produtoId)
-                      ? '/produtos/' + i.produtoId
-                      : '/produtos'
-                  }
-                >
-                  <img src={i.imagem} alt={'Camisa ' + i.nome} />
-                </Link>
-                <div className="item-info">
-                  <Link
-                    className="item-nome"
-                    to={
-                      banco.produtos.some((produto) => produto.id === i.produtoId)
-                        ? '/produtos/' + i.produtoId
-                        : '/produtos'
-                    }
-                  >
-                    {i.nome}
-                  </Link>
-                  <span>{i.modelo}</span>
-                  <small>
-                    Tam. {i.tamanho} · {i.quantidade} un.
-                  </small>
-                  {pedido.status === 'Entregue' &&
-                    banco.produtos.some((produto) => produto.id === i.produtoId) && (
-                      <Link
-                        className="link"
-                        to={'/produtos/' + i.produtoId + '#avaliacoes'}
-                      >
-                        Ver e avaliar camisa
-                      </Link>
-                    )}
-                </div>
-                <strong className="item-direita">{moeda(i.preco * i.quantidade)}</strong>
-              </article>
-            ))}
+            {produtos.map((i) => {
+              const prod = i.produtoId || {}
+              return (
+                <article className="linha-item" key={(prod._id || '') + i.tamanho}>
+                  <div className="item-info">
+                    <span className="item-nome">{prod.nome || 'Produto'}</span>
+                    <small>
+                      Tam. {i.tamanho} · {i.quantidade} un.
+                    </small>
+                  </div>
+                  <strong className="item-direita">
+                    {moeda((prod.preco || 0) * i.quantidade)}
+                  </strong>
+                </article>
+              )
+            })}
           </div>
         </section>
         <aside className="resumo">
-          <h2>Entrega e pagamento</h2>
-          <b>{pedido.destinatario}</b>
-          <EnderecoTexto dados={pedido.endereco} />
-          <div className="par">
-            <span>Pagamento simulado</span>
-            <b>{pedido.pagamento}</b>
-          </div>
+          <h2>Resumo</h2>
           <div className="par">
             <span>Frete</span>
             <span>Grátis</span>
@@ -168,8 +102,23 @@ function Detalhes({ pedido }) {
 
 export default function Pedido() {
   const { id } = useParams()
-  const { banco, usuario } = useLoja()
-  const pedido = banco.pedidos.find((p) => p.id === id && p.clienteId === usuario.id)
+  const [pedido, setPedido] = useState(null)
+  const [carregando, setCarregando] = useState(true)
+
+  useEffect(() => {
+    buscarPedido(id)
+      .then((p) => setPedido(p))
+      .catch(() => setPedido(null))
+      .finally(() => setCarregando(false))
+  }, [id])
+
+  if (carregando)
+    return (
+      <div className="container pagina">
+        <div className="carregando" aria-hidden="true"><span /></div>
+      </div>
+    )
+
   return pedido ? (
     <Detalhes key={id} pedido={pedido} />
   ) : (

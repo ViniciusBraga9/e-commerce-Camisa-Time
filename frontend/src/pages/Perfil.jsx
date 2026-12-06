@@ -1,25 +1,28 @@
 import { useState } from 'react'
 import { useLoja } from '../context/LojaContext'
-import { editarPerfil, emailValido } from '../services/contas'
+import { emailValido, editarPerfil } from '../services/contas'
 import { enderecoVazio, validarEndereco } from '../services/endereco'
 import { Campo, Caminho, Erro } from '../components/Interface'
 import { EnderecoForm } from '../components/Endereco'
 import MenuCliente from '../components/MenuCliente'
 
 export default function Perfil() {
-  const { usuario, alterar } = useLoja()
-  const [form, setForm] = useState({ nome: usuario.nome, email: usuario.email })
-  const [endereco, setEndereco] = useState(usuario.endereco || enderecoVazio)
+  const { usuario } = useLoja()
+  const [form, setForm] = useState({ nome: usuario.nome, email: usuario.email || '' })
+  const [endereco, setEndereco] = useState(enderecoVazio)
   const [erros, setErros] = useState({})
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [salvando, setSalvando] = useState(false)
+
   function mudar(campo, valor) {
     if (campo in form) setForm({ ...form, [campo]: valor })
     else setEndereco({ ...endereco, [campo]: valor })
     setErros({ ...erros, [campo]: '' })
     setAviso('')
   }
-  function salvar(evento) {
+
+  async function salvar(evento) {
     evento.preventDefault()
     const temEndereco = Object.values(endereco).some((v) => v.trim())
     const novos = {}
@@ -31,16 +34,18 @@ export default function Perfil() {
       document.getElementById(Object.keys(novos)[0])?.focus()
       return
     }
+    setSalvando(true)
     try {
-      alterar((bancoAtual) =>
-        editarPerfil(bancoAtual, form.nome, form.email, temEndereco ? endereco : null),
-      )
+      await editarPerfil(form.nome, form.email, temEndereco ? endereco : null)
       setErro('')
       setAviso('Seu perfil foi atualizado.')
     } catch (falha) {
       setErro(falha.message)
+    } finally {
+      setSalvando(false)
     }
   }
+
   return (
     <div className="container pagina">
       <Caminho atual="Meu perfil" />
@@ -85,7 +90,9 @@ export default function Perfil() {
           </p>
         )}
         <div>
-          <button className="botao botao-laranja">Salvar alterações</button>
+          <button className="botao botao-laranja" disabled={salvando}>
+            {salvando ? 'Salvando…' : 'Salvar alterações'}
+          </button>
         </div>
       </form>
     </div>

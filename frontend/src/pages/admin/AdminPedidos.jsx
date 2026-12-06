@@ -1,36 +1,46 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { useLoja } from '../../context/LojaContext'
-import { dataCurta, moeda } from '../../services/banco'
-import { alterarStatusPedido, statusDisponiveis } from '../../services/admin'
+import { moeda, dataCurta } from '../../services/banco'
+import { listarPedidosAdmin, atualizarStatusPedido, statusDisponiveis } from '../../services/admin'
 import { Caminho, Erro } from '../../components/Interface'
 import Icone from '../../components/Icone'
 
-const FILTROS = ['Todos', 'Recebido', 'Enviado', 'Entregue', 'Cancelado']
+const FILTROS = ['Todos', 'pendente', 'confirmado', 'enviado', 'entregue', 'cancelado']
 
 export default function AdminPedidos() {
-  const { banco, alterar } = useLoja()
+  const [todosPedidos, setTodosPedidos] = useState([])
+  const [carregando, setCarregando] = useState(true)
   const [filtro, setFiltro] = useState('Todos')
   const [aberto, setAberto] = useState(null)
   const [erro, setErro] = useState('')
 
-  const pedidos = filtro === 'Todos'
-    ? banco.pedidos
-    : banco.pedidos.filter((p) => p.status === filtro)
-
-  function clienteNome(clienteId) {
-    return banco.usuarios.find((u) => u.id === clienteId)?.nome || '—'
+  async function carregar() {
+    try {
+      const dados = await listarPedidosAdmin()
+      setTodosPedidos(Array.isArray(dados) ? dados : [])
+    } catch { /* vazio */ }
+    setCarregando(false)
   }
 
-  function mudarStatus(pedidoId, novoStatus) {
+  useEffect(() => { carregar() }, [])
+
+  const pedidos = filtro === 'Todos'
+    ? todosPedidos
+    : todosPedidos.filter((p) => p.status === filtro)
+
+  async function mudarStatus(pedidoId, novoStatus) {
     setErro('')
     try {
-      alterar((b) => alterarStatusPedido(b, pedidoId, novoStatus))
+      await atualizarStatusPedido(pedidoId, novoStatus)
       setAberto(null)
+      carregar()
     } catch (falha) {
       setErro(falha.message)
     }
   }
+
+  if (carregando)
+    return <div className="container pagina"><div className="carregando" aria-hidden="true"><span /></div></div>
 
   return (
     <div className="container pagina">
@@ -51,7 +61,7 @@ export default function AdminPedidos() {
             className={`admin-filtro-btn ${filtro === f ? 'ativo' : ''}`}
             onClick={() => { setFiltro(f); setAberto(null); setErro('') }}
           >
-            {f}
+            {f === 'Todos' ? 'Todos' : f.charAt(0).toUpperCase() + f.slice(1)}
           </button>
         ))}
       </div>
@@ -68,43 +78,36 @@ export default function AdminPedidos() {
 
         {pedidos.map((p) => {
           const proximos = statusDisponiveis(p.status)
+          const cliente = p.clienteId
           return (
-            <div key={p.id}>
+            <div key={p._id}>
               <div className="admin-linha admin-linha-pedido">
-                <strong className="admin-pedido-id">{p.id}</strong>
-                <span>{clienteNome(p.clienteId)}</span>
-                <span>{dataCurta(p.data)}</span>
-                <span className={'status ' + p.status.toLowerCase()}>{p.status}</span>
+                <strong className="admin-pedido-id">{p._id.slice(-6).toUpperCase()}</strong>
+                <span>{typeof cliente === 'object' ? cliente?.nome : '—'}</span>
+                <span>{dataCurta(p.createdAt)}</span>
+                <span className={'status ' + p.status}>{p.status}</span>
                 <span>{moeda(p.total)}</span>
                 <button
                   className="icone-link"
                   title={proximos.length ? 'Alterar status' : 'Status final'}
                   disabled={!proximos.length}
-                  onClick={() => { setAberto(aberto === p.id ? null : p.id); setErro('') }}
+                  onClick={() => { setAberto(aberto === p._id ? null : p._id); setErro('') }}
                 >
                   <Icone nome={proximos.length ? 'lapis' : 'visto'} tamanho={17} />
                 </button>
               </div>
 
-              {aberto === p.id && (
+              {aberto === p._id && (
                 <div className="admin-status-painel">
-                  <div className="admin-itens-pedido">
-                    {p.itens.map((item) => (
-                      <div key={item.produtoId + item.tamanho} className="admin-item-mini">
-                        <img src={item.imagem} alt="" />
-                        <span>{item.nome} · {item.tamanho} · {item.quantidade}×</span>
-                      </div>
-                    ))}
-                  </div>
                   <div className="admin-status-acoes">
                     <span className="suave">Alterar para:</span>
                     {proximos.map((s) => (
                       <button
                         key={s}
-                        className={`botao ${s === 'Cancelado' ? 'secundario' : ''}`}
-                        onClick={() => mudarStatus(p.id, s)}
+                        className={`botao ${s === 'cancelado' ? 'secundario' : ''}`}
+                        onClick={() => mudarStatus(p._id, s)}
                       >
-                        {s}
+                        {s.charAt(0).toUpperCase() + s.slice(1)}
                       </button>
                     ))}
                   </div>

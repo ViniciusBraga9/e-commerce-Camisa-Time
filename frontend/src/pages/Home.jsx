@@ -1,10 +1,18 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useLoja } from '../context/LojaContext'
+import { listarProdutos } from '../services/admin'
 import { GradeProdutos, Ligas } from '../components/Vitrine'
 import Icone from '../components/Icone'
 
 export default function Home() {
-  const { banco } = useLoja()
+  const [destaques, setDestaques] = useState([])
+
+  useEffect(() => {
+    listarProdutos({ limit: 4 })
+      .then((res) => setDestaques(res.dados || res))
+      .catch(() => {})
+  }, [])
+
   return (
     <>
       <section className="hero" aria-labelledby="capa-titulo">
@@ -20,15 +28,8 @@ export default function Home() {
               VASCO <em>1998.</em>
             </h1>
             <p>A faixa preta, a cruz no peito e a camisa que marcou uma geração.</p>
-            <Link
-              className="botao botao-laranja"
-              to={
-                banco.produtos.some((produto) => produto.id === 'vasco')
-                  ? '/produtos/vasco'
-                  : '/produtos?modelo=Retr%C3%B4'
-              }
-            >
-              Ver coleção <Icone nome="seta" />
+            <Link className="botao botao-laranja" to="/produtos">
+              Ver catálogo <Icone nome="seta" />
             </Link>
           </div>
           <div className="hero-retrato">
@@ -56,7 +57,7 @@ export default function Home() {
               Ver catálogo <Icone nome="seta" tamanho={17} />
             </Link>
           </div>
-          <GradeProdutos produtos={banco.produtos.slice(0, 4)} />
+          <GradeProdutos produtos={destaques} />
         </section>
       </div>
     </>

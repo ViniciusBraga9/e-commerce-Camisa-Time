@@ -1,46 +1,32 @@
-import { hash, compare } from 'bcryptjs'
-import { exigirCliente, novoId } from './banco'
+import { post, put, salvarSessao, limparSessao, getUsuarioSalvo } from './api'
 
 export const emailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
-// Só a assinatura da senha de teste é salva no navegador.
-export async function prepararCadastro(nome, email, senha) {
-  return {
-    id: novoId(),
+export async function registrar(nome, email, senha) {
+  const dados = await post('/auth/registro', { nome: nome.trim(), email: email.trim(), senha })
+  salvarSessao(dados.token, dados.usuario)
+  return dados.usuario
+}
+
+export async function login(email, senha) {
+  const dados = await post('/auth/login', { email: email.trim(), senha })
+  salvarSessao(dados.token, dados.usuario)
+  return dados.usuario
+}
+
+export function logout() {
+  limparSessao()
+}
+
+export async function editarPerfil(nome, email, endereco) {
+  const usuario = getUsuarioSalvo()
+  if (!usuario) throw new Error('Entre novamente para continuar.')
+  const dados = await put('/clientes/me', {
     nome: nome.trim(),
-    email: email.trim().toLowerCase(),
-    perfil: 'cliente',
-    assinatura: await hash(senha, 10),
-    endereco: null,
-  }
-}
-
-export function salvarCadastro(banco, novo) {
-  if (banco.usuarios.some((conta) => conta.email === novo.email)) {
-    throw new Error('Já existe uma conta com esse e-mail.')
-  }
-  banco.usuarios.push(novo)
-}
-
-export async function conferirLogin(banco, email, senha) {
-  const usuario = banco.usuarios.find(
-    (conta) => conta.email === email.trim().toLowerCase(),
-  )
-  if (!usuario || !(await compare(senha, usuario.assinatura))) {
-    throw new Error('E-mail ou senha incorretos.')
-  }
-  return usuario.id
-}
-
-export function editarPerfil(banco, nome, email, endereco) {
-  const cliente = exigirCliente(banco)
-  const novoEmail = email.trim().toLowerCase()
-  if (
-    banco.usuarios.some((conta) => conta.email === novoEmail && conta.id !== cliente.id)
-  ) {
-    throw new Error('Esse e-mail já pertence a outra conta.')
-  }
-  cliente.nome = nome.trim()
-  cliente.email = novoEmail
-  cliente.endereco = endereco
+    email: email.trim(),
+    endereco: endereco || undefined,
+  })
+  const atualizado = { ...usuario, nome: nome.trim(), email: email.trim() }
+  salvarSessao(localStorage.getItem('camisa10.token'), atualizado)
+  return dados
 }

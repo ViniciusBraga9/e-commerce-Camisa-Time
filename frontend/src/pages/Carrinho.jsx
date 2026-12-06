@@ -1,41 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
 import { moeda } from '../services/banco'
+import { listarProdutos } from '../services/admin'
 import { itensDoCarrinho, mudarQuantidade, totalItens } from '../services/pedidos'
 import { Caminho, Erro, Estado, Quantidade } from '../components/Interface'
 import Icone from '../components/Icone'
 
 export default function Carrinho() {
-  const { banco, alterar } = useLoja()
+  const { carrinho, atualizarCarrinho } = useLoja()
   const { state } = useLocation()
   const navegar = useNavigate()
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(state?.aviso || '')
-  const itens = itensDoCarrinho(banco)
+  const [produtos, setProdutos] = useState([])
+
+  useEffect(() => {
+    listarProdutos()
+      .then((res) => setProdutos(res.dados || res))
+      .catch(() => {})
+  }, [])
+
+  const itens = itensDoCarrinho(carrinho, produtos)
   const total = totalItens(itens)
   const unidades = itens.reduce((soma, i) => soma + i.quantidade, 0)
+
   function quantidade(item, valor) {
     try {
-      alterar((bancoAtual) =>
-        mudarQuantidade(bancoAtual, item.produtoId, item.tamanho, valor),
-      )
+      const novo = mudarQuantidade(carrinho, item.produtoId, item.tamanho, valor)
+      atualizarCarrinho(novo)
       setAviso(valor ? 'Quantidade atualizada.' : 'Camisa removida.')
       setErro('')
     } catch (falha) {
       setErro(falha.message)
     }
   }
+
   function limpar() {
     if (!window.confirm('Retirar todas as camisas do carrinho?')) return
-    try {
-      alterar((bancoAtual) => {
-        bancoAtual.carrinho = []
-      })
-      setAviso('Carrinho esvaziado.')
-    } catch (falha) {
-      setErro(falha.message)
-    }
+    atualizarCarrinho([])
+    setAviso('Carrinho esvaziado.')
   }
 
   return (
@@ -67,19 +71,14 @@ export default function Carrinho() {
                     <Link className="item-nome" to={'/produtos/' + item.produtoId}>
                       {item.nome}
                     </Link>
-                    <span>
-                      {item.modelo} · Tam. {item.tamanho}
-                    </span>
+                    <span>Tam. {item.tamanho}</span>
                     <small>{moeda(item.preco)} a unidade</small>
                     <Quantidade
                       nome={'Quantidade de ' + item.nome + ' ' + item.tamanho}
                       valor={item.quantidade}
-                      maximo={item.estoque}
+                      maximo={item.estoque || 99}
                       mudar={(n) => quantidade(item, n)}
                     />
-                    {item.quantidade > item.estoque && (
-                      <Erro>Estoque insuficiente. Ajuste ou remova o item.</Erro>
-                    )}
                   </div>
                   <div className="item-direita">
                     <strong>{moeda(item.preco * item.quantidade)}</strong>
@@ -121,7 +120,6 @@ export default function Carrinho() {
             </div>
             <button
               className="botao botao-laranja larga"
-              disabled={itens.some((i) => i.quantidade > i.estoque)}
               onClick={() => navegar('/checkout')}
             >
               Finalizar compra <Icone nome="seta" />

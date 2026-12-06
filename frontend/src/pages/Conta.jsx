@@ -3,18 +3,12 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
 import { Campo, Erro } from '../components/Interface'
 import Icone from '../components/Icone'
-import { esperar, lerBanco } from '../services/banco'
-import {
-  conferirLogin,
-  emailValido,
-  prepararCadastro,
-  salvarCadastro,
-} from '../services/contas'
+import { emailValido, registrar, login } from '../services/contas'
 
 export default function Conta({ cadastro = false }) {
   const { state } = useLocation()
   const navegar = useNavigate()
-  const { usuario, alterar } = useLoja()
+  const { usuario, entrar } = useLoja()
   const [form, setForm] = useState({
     nome: '',
     email: state?.email || '',
@@ -25,22 +19,15 @@ export default function Conta({ cadastro = false }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const voltar =
-    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : ''
-  const acessoAdmin = voltar.startsWith('/admin')
-
-  // O administrador abre o painel. O cliente retoma a compra ou o perfil.
-  function destinoDoUsuario(conta) {
-    if (conta.perfil === 'admin') return acessoAdmin ? voltar : '/admin'
-    return voltar || '/perfil'
-  }
-
-  if (usuario) return <Navigate to={destinoDoUsuario(usuario)} replace />
+    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : '/perfil'
+  if (usuario) return <Navigate to={voltar} replace />
 
   function mudar(nome, valor) {
     setForm({ ...form, [nome]: valor })
     setErros({ ...erros, [nome]: '' })
     setErro('')
   }
+
   async function enviar(evento) {
     evento.preventDefault()
     if (enviando) return
@@ -60,25 +47,16 @@ export default function Conta({ cadastro = false }) {
     setErro('')
     setEnviando(true)
     try {
-      await esperar()
       if (cadastro) {
-        const novo = await prepararCadastro(form.nome, form.email, form.senha)
-        alterar((bancoAtual) => salvarCadastro(bancoAtual, novo))
+        await registrar(form.nome, form.email, form.senha)
         navegar('/login', {
           replace: true,
-          state: {
-            voltar,
-            email: novo.email,
-            aviso: 'Conta criada. Entre para continuar.',
-          },
+          state: { voltar, email: form.email, aviso: 'Conta criada. Entre para continuar.' },
         })
       } else {
-        const id = await conferirLogin(lerBanco(), form.email, form.senha)
-        alterar((bancoAtual) => {
-          bancoAtual.sessao = { id, expiraEm: Date.now() + 8 * 60 * 60 * 1000 }
-        })
-        const conta = lerBanco().usuarios.find((item) => item.id === id)
-        navegar(destinoDoUsuario(conta), { replace: true })
+        const usr = await login(form.email, form.senha)
+        entrar(usr)
+        navegar(voltar, { replace: true })
       }
     } catch (falha) {
       setErro(falha.message)
@@ -93,18 +71,14 @@ export default function Conta({ cadastro = false }) {
         <img src="/marca/embalagem.webp" alt="" />
       </div>
       <section className="conta-form">
-        <span className="rotulo">
-          {acessoAdmin ? 'Administração' : 'Área do cliente'}
-        </span>
+        <span className="rotulo">Área do cliente</span>
         <h1>{cadastro ? 'Criar conta' : 'Entrar'}</h1>
         <p className="suave">
           {cadastro
-            ? 'Use dados fictícios para testar a loja.'
+            ? 'Preencha seus dados para criar uma conta.'
             : voltar === '/checkout'
               ? 'Seu carrinho está salvo. Entre para finalizar a compra.'
-              : acessoAdmin
-                ? 'Entre para gerenciar os produtos, categorias e pedidos.'
-                : 'Acesse seus pedidos e os dados do seu perfil.'}
+              : 'Acesse seus pedidos e os dados do seu perfil.'}
         </p>
         {state?.aviso && (
           <p role="status" className="sucesso">
@@ -163,36 +137,12 @@ export default function Conta({ cadastro = false }) {
             <Icone nome="seta" />
           </button>
         </form>
-        {!acessoAdmin && (
-          <p>
-            {cadastro ? 'Já tem uma conta? ' : 'Primeira compra? '}
-            <Link
-              className="link"
-              to={cadastro ? '/login' : '/cadastro'}
-              state={{ voltar }}
-            >
-              {cadastro ? 'Entrar' : 'Criar conta'}
-            </Link>
-          </p>
-        )}
-        {!cadastro && (
-          <button
-            className="link teste"
-            onClick={() => {
-              setForm({
-                ...form,
-                email: acessoAdmin ? 'admin@camisa10.test' : 'cliente@camisa10.test',
-                senha: acessoAdmin ? 'admin123' : 'camisa10',
-              })
-              setErro('')
-              setErros({})
-            }}
-          >
-            {acessoAdmin
-              ? 'Preencher com o administrador de teste'
-              : 'Preencher com a conta de teste'}
-          </button>
-        )}
+        <p>
+          {cadastro ? 'Já tem uma conta? ' : 'Primeira compra? '}
+          <Link className="link" to={cadastro ? '/login' : '/cadastro'} state={{ voltar }}>
+            {cadastro ? 'Entrar' : 'Criar conta'}
+          </Link>
+        </p>
       </section>
     </div>
   )

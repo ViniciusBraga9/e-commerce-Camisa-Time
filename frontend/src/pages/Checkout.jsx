@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
-import { esperar, exigirCliente, moeda } from '../services/banco'
+import { moeda } from '../services/banco'
+import { listarProdutos } from '../services/admin'
 import { criarPedido, itensDoCarrinho, totalItens } from '../services/pedidos'
 import { enderecoVazio, validarEndereco } from '../services/endereco'
 import { Caminho, Erro } from '../components/Interface'
@@ -9,15 +10,22 @@ import { EnderecoForm } from '../components/Endereco'
 import Icone from '../components/Icone'
 
 export default function Checkout() {
-  const { banco, usuario, alterar } = useLoja()
+  const { carrinho, atualizarCarrinho, usuario } = useLoja()
   const navegar = useNavigate()
-  const [endereco, setEndereco] = useState(usuario.endereco || enderecoVazio)
+  const [produtos, setProdutos] = useState([])
+  const [endereco, setEndereco] = useState(enderecoVazio)
   const [pagamento, setPagamento] = useState('')
-  const [lembrar, setLembrar] = useState(false)
   const [erros, setErros] = useState({})
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const itens = itensDoCarrinho(banco)
+
+  useEffect(() => {
+    listarProdutos()
+      .then((res) => setProdutos(res.dados || res))
+      .catch(() => {})
+  }, [])
+
+  const itens = itensDoCarrinho(carrinho, produtos)
   const mudar = (campo, valor) => {
     setEndereco({ ...endereco, [campo]: valor })
     setErros({ ...erros, [campo]: '' })
@@ -36,19 +44,9 @@ export default function Checkout() {
     setErro('')
     setEnviando(true)
     try {
-      await esperar()
-      const id = alterar((bancoAtual) => {
-        const cliente = exigirCliente(bancoAtual)
-        if (cliente.id !== usuario.id)
-          throw new Error('A conta mudou. Confira os dados e tente novamente.')
-        if (JSON.stringify(itensDoCarrinho(bancoAtual)) !== JSON.stringify(itens)) {
-          throw new Error('Seu carrinho mudou. Confira o resumo antes de confirmar.')
-        }
-        const novoId = criarPedido(bancoAtual, endereco, pagamento)
-        if (lembrar) cliente.endereco = { ...endereco }
-        return novoId
-      })
-      navegar('/pedidos/' + id, { replace: true, state: { confirmado: true } })
+      const pedido = await criarPedido(carrinho)
+      atualizarCarrinho([])
+      navegar('/pedidos/' + pedido._id, { replace: true, state: { confirmado: true } })
     } catch (falha) {
       setErro(falha.message)
       setEnviando(false)
@@ -64,20 +62,9 @@ export default function Checkout() {
           <fieldset className="bloco-form">
             <legend>Endereço de entrega</legend>
             <EnderecoForm dados={endereco} mudar={mudar} erros={erros} />
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={lembrar}
-                onChange={(evento) => setLembrar(evento.target.checked)}
-              />{' '}
-              Salvar este endereço no meu perfil
-            </label>
           </fieldset>
           <fieldset className="bloco-form">
             <legend>Pagamento</legend>
-            <p className="suave">
-              Compra simulada para o projeto da turma. Use dados fictícios.
-            </p>
             <div className="opcoes-pagamento">
               {['Pix', 'Cartão'].map((m, i) => (
                 <label key={m}>
@@ -102,7 +89,7 @@ export default function Checkout() {
           <h2>Seu pedido</h2>
           {itens.map((i) => (
             <div className="resumo-item" key={i.produtoId + i.tamanho}>
-              <img src={i.imagem} alt="" />
+              {i.imagem && <img src={i.imagem} alt="" />}
               <div>
                 <b>{i.nome}</b>
                 <small>

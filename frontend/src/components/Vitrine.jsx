@@ -1,13 +1,18 @@
 import { Link } from 'react-router-dom'
-import { useLoja } from '../context/LojaContext'
 import { moeda } from '../services/banco'
 import Icone from './Icone'
 
+const LIGAS = [
+  { id: 'brasileirao', nome: 'Brasileirão' },
+  { id: 'laliga', nome: 'La Liga' },
+  { id: 'premier', nome: 'Premier League' },
+  { id: 'selecoes', nome: 'Seleções' },
+]
+
 export function Ligas({ ativa = '', selecionar }) {
-  const { banco } = useLoja()
   return (
     <div className="ligas">
-      {banco.categorias.map((liga) => {
+      {LIGAS.map((liga) => {
         const conteudo = (
           <>
             {['brasileirao', 'laliga', 'premier', 'selecoes'].includes(liga.id) ? (
@@ -39,23 +44,21 @@ export function Ligas({ ativa = '', selecionar }) {
   )
 }
 
-export function ProdutoCard({ produto, liga }) {
+export function ProdutoCard({ produto }) {
   return (
-    <Link className="produto-card" to={'/produtos/' + produto.id}>
+    <Link className="produto-card" to={'/produtos/' + produto._id}>
       <div className="foto-card">
-        <img
-          src={produto.imagem}
-          alt={'Camisa ' + produto.time + ', modelo ' + produto.modelo}
-          loading="lazy"
-        />
-        {produto.modelo === 'Retrô' && <span className="selo-retro">Retrô</span>}
+        {produto.imagem && (
+          <img
+            src={produto.imagem}
+            alt={'Camisa ' + (produto.nome || produto.time)}
+            loading="lazy"
+          />
+        )}
       </div>
       <div className="card-ficha">
-        <small>{liga?.nome}</small>
-        <h3>{produto.time}</h3>
-        <span>
-          {produto.modelo} · {produto.temporada}
-        </span>
+        <h3>{produto.nome || produto.time}</h3>
+        <span>{produto.time}</span>
         <strong>{moeda(produto.preco)}</strong>
       </div>
       <span className="card-seta">
@@ -66,15 +69,10 @@ export function ProdutoCard({ produto, liga }) {
 }
 
 export function GradeProdutos({ produtos }) {
-  const { banco } = useLoja()
   return (
     <div className="grade-produtos">
       {produtos.map((p) => (
-        <ProdutoCard
-          key={p.id}
-          produto={p}
-          liga={banco.categorias.find((l) => l.id === p.liga)}
-        />
+        <ProdutoCard key={p._id} produto={p} />
       ))}
     </div>
   )

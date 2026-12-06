@@ -1,59 +1,62 @@
-import { useEffect, useState } from 'react'
-import { CHAVE, gravarBanco, lerBanco, usuarioAtual } from '../services/banco'
+import { useCallback, useEffect, useState } from 'react'
+import { getToken, getUsuarioSalvo, limparSessao } from '../services/api'
 import { LojaContext } from './LojaContext'
 
-function carregar() {
+const CHAVE_CARRINHO = 'camisa10.carrinho'
+
+function lerCarrinho() {
   try {
-    return { banco: lerBanco(), erro: '' }
+    const texto = localStorage.getItem(CHAVE_CARRINHO)
+    return texto ? JSON.parse(texto) : []
   } catch {
-    return {
-      banco: null,
-      erro: 'Não foi possível abrir os dados da loja neste navegador.',
-    }
+    return []
   }
 }
 
-export default function LojaProvider({ children }) {
-  const [estado, setEstado] = useState(carregar)
-  const banco = estado.banco
-  const expiraEm = banco?.sessao?.expiraEm
+function salvarCarrinho(carrinho) {
+  localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(carrinho))
+}
 
-  // Outra aba pode alterar o carrinho ou encerrar a sessão.
+export default function LojaProvider({ children }) {
+  const [usuario, setUsuario] = useState(getUsuarioSalvo)
+  const [carrinho, setCarrinho] = useState(lerCarrinho)
+
   useEffect(() => {
     function sincronizar(evento) {
-      if (evento.key === CHAVE || evento.key === null) setEstado(carregar())
+      if (evento.key === 'camisa10.token' || evento.key === 'camisa10.usuario') {
+        setUsuario(getUsuarioSalvo())
+      }
+      if (evento.key === CHAVE_CARRINHO) {
+        setCarrinho(lerCarrinho())
+      }
     }
     window.addEventListener('storage', sincronizar)
-    const restante = expiraEm - Date.now()
-    let timer
-    if (restante > 0) timer = setTimeout(() => setEstado(carregar()), restante + 10)
-    return () => {
-      window.removeEventListener('storage', sincronizar)
-      clearTimeout(timer)
-    }
-  }, [expiraEm])
+    return () => window.removeEventListener('storage', sincronizar)
+  }, [])
 
-  function alterar(acao) {
-    // Lê uma cópia antes de modificar e salva toda a operação de uma vez.
-    const atual = lerBanco()
-    const resultado = acao(atual)
-    gravarBanco(atual)
-    setEstado({ banco: atual, erro: '' })
-    return resultado
-  }
+  const entrar = useCallback((usr) => {
+    setUsuario(usr)
+  }, [])
 
-  if (estado.erro)
-    return (
-      <main className="container pagina">
-        <h1>Dados da loja indisponíveis</h1>
-        <p role="alert">{estado.erro}</p>
-        <button className="botao" onClick={() => setEstado(carregar())}>
-          Tentar novamente
-        </button>
-      </main>
-    )
+  const sair = useCallback(() => {
+    limparSessao()
+    setUsuario(null)
+  }, [])
+
+  const atualizarCarrinho = useCallback((fn) => {
+    setCarrinho((atual) => {
+      const novo = typeof fn === 'function' ? fn(atual) : fn
+      salvarCarrinho(novo)
+      return novo
+    })
+  }, [])
+
+  const autenticado = !!usuario && !!getToken()
+
   return (
-    <LojaContext.Provider value={{ banco, alterar, usuario: usuarioAtual(banco) }}>
+    <LojaContext.Provider
+      value={{ usuario: autenticado ? usuario : null, carrinho, entrar, sair, atualizarCarrinho }}
+    >
       {children}
     </LojaContext.Provider>
   )
