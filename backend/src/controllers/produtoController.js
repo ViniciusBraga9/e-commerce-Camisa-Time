@@ -1,74 +1,48 @@
-const Produto = require('../models/produtoModel');
+const produtoService = require('../services/produtoService');
 
-function escaparBusca(valor) {
-  return valor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-const listarProdutos = async (req,res,next) => {
-  try{
-    const { nome, time} = req.query;
-    const page = Math.max(parseInt(req.query.page, 10) || 1,1);
-    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
-
-    const filtro = {};
-
-    if ([nome, time].some((valor) => valor !== undefined && typeof valor !== 'string')) {
-      return res.status(400).json({ mensagem: 'Nome e time devem ser textos' });
-    }
-
-    if (nome) filtro.nome = new RegExp(escaparBusca(nome), 'i');
-    if (time) filtro.time = new RegExp(escaparBusca(time), 'i');
-
-    const [dados,total] = await Promise.all([
-      Produto.find(filtro).sort({ nome: 1, _id: 1 }).skip((page - 1) * limit).limit(limit),
-      Produto.countDocuments(filtro),
-    ])
-
-    res.json({ dados,total, page, limit, totalPages: Math.ceil(total / limit)});
-  } catch(err){
+const listarProdutos = async (req, res, next) => {
+  try {
+    const resultado = await produtoService.listarProdutos(res.locals.query);
+    res.json(resultado);
+  } catch (err) {
     next(err);
   }
 };
 
-const buscarProduto = async (req,res,next) => {
-  try{
-    const produto = await Produto.findById(req.params.id);
-    if(!produto) return res.status(404).json({ mensagem: "Produto não encontrado"});
+const buscarProduto = async (req, res, next) => {
+  try {
+    const produto = await produtoService.buscarProduto(req.params.id);
     res.json(produto);
-  } catch(err){
-    next(err)
+  } catch (err) {
+    next(err);
   }
 };
 
-const criarProduto = async (req,res,next) => {
-  try{
-    const produto = await Produto.create(req.body);
+const criarProduto = async (req, res, next) => {
+  try {
+    const produto = await produtoService.criarProduto(req.body);
     res.status(201).json(produto);
-  } catch(err){
+  } catch (err) {
     next(err);
   }
 };
 
-const atualizarProduto = async (req,res,next) => {
-  try{
-    const produto = await Produto.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true});
-    if (!produto) return res.status(404).json({ mensagem: "Produto não encontrado" });
+const atualizarProduto = async (req, res, next) => {
+  try {
+    const produto = await produtoService.atualizarProduto(req.params.id, req.body);
     res.json(produto);
-
-  } catch(err){
+  } catch (err) {
     next(err);
   }
 };
 
-const deletarProduto = async (req,res,next) => {
-  try{
-    const produto = await Produto.findByIdAndDelete(req.params.id);
-    if(!produto) return res.status(404).json({ mensagem: "Produto não encontrado" });
+const deletarProduto = async (req, res, next) => {
+  try {
+    await produtoService.deletarProduto(req.params.id);
     res.status(204).send();
-
-  }catch (err){
+  } catch (err) {
     next(err);
   }
 };
 
-module.exports = { listarProdutos,buscarProduto, criarProduto,atualizarProduto, deletarProduto }
+module.exports = { listarProdutos, buscarProduto, criarProduto, atualizarProduto, deletarProduto };

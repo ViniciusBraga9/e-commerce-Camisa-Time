@@ -1,21 +1,17 @@
 const express = require('express');
-const {
-  listarPedidos,
-  buscarPedido,
-  criarPedido,
-  atualizarStatus,
-  deletarPedido,
-} = require('../controllers/pedidoController');
-const { autenticar, autorizar } = require('../middleware/authMiddleware');
-
 const router = express.Router();
+const { listarPedidos, buscarPedido, criarPedido, atualizarStatus, deletarPedido } = require('../controllers/pedidoController');
+const { autenticar, autorizar } = require('../middleware/authMiddleware');
+const validar = require('../middleware/validate');
+const { criar, atualizarStatus: atualizarStatusSchema } = require('../validators/pedidoValidator');
+const { paramsId } = require('../validators/common');
 
 router.use(autenticar);
-router.post('/', criarPedido);
 
-router.get('/', autorizar('admin'), listarPedidos);
-router.get('/:id', autorizar('admin'), buscarPedido);
-router.put('/:id', autorizar('admin'), atualizarStatus);
-router.delete('/:id', autorizar('admin'), deletarPedido);
+router.post('/', autorizar('cliente'), validar({ body: criar }), criarPedido);
+router.get('/', autorizar('cliente', 'admin'), listarPedidos);
+router.get('/:id', autorizar('cliente', 'admin'), validar({ params: paramsId }), buscarPedido);
+router.put('/:id', autorizar('admin'), validar({ params: paramsId, body: atualizarStatusSchema }), atualizarStatus);
+router.delete('/:id', autorizar('admin'), validar({ params: paramsId }), deletarPedido);
 
 module.exports = router;

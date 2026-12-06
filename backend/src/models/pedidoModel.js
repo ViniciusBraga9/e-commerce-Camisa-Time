@@ -11,6 +11,15 @@ const pedidoSchema = new mongoose.Schema({
   ],
   total: { type: Number, required: true, min: 0 },
   status: { type: String, enum: ['pendente', 'confirmado', 'enviado', 'entregue', 'cancelado'], default: 'pendente' },
-}, { timestamps: true });
+  estoqueBaixado: { type: Boolean, default: false, select: false },
+}, {
+  timestamps: true,
+  toJSON: {
+    transform(_doc, pedido) {
+      delete pedido.estoqueBaixado;
+      return pedido;
+    },
+  },
+});
 
 module.exports = mongoose.model('Pedido', pedidoSchema);

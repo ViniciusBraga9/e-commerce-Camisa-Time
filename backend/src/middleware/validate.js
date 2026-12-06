@@ -17,8 +17,12 @@ function validar({ body, params, query }) {
       if (!resultado.success) {
         return next(new AppError(formatar(resultado.error), 400));
       }
-      
-      if (chave !== 'query') req[chave] = resultado.data;
+
+      if (chave === 'query') {
+        res.locals.query = resultado.data;
+      } else {
+        req[chave] = resultado.data;
+      }
     }
     next();
   };

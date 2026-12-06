@@ -4,6 +4,13 @@ const Produto = require('../models/produtoModel');
 const AppError = require('../utils/AppError');
 
 const STATUS_VALIDOS = Pedido.schema.path('status').enumValues;
+const PROXIMOS_STATUS = {
+  pendente: ['confirmado', 'cancelado'],
+  confirmado: ['enviado', 'cancelado'],
+  enviado: ['entregue'],
+  entregue: [],
+  cancelado: [],
+};
 
 function popular(query) {
   return query
@@ -11,12 +18,16 @@ function popular(query) {
     .populate('produtos.produtoId', 'nome preco');
 }
 
-async function listarPedidos() {
-  return popular(Pedido.find());
+function filtroVisibilidade(usuario) {
+  return usuario.perfil === 'admin' ? {} : { clienteId: usuario.id };
 }
 
-async function buscarPedido(id) {
-  const pedido = await popular(Pedido.findById(id));
+async function listarPedidos(usuario) {
+  return popular(Pedido.find(filtroVisibilidade(usuario)));
+}
+
+async function buscarPedido(id, usuario) {
+  const pedido = await popular(Pedido.findOne({ _id: id, ...filtroVisibilidade(usuario) }));
   if (!pedido) throw new AppError('Pedido não encontrado', 404);
   return pedido;
 }
@@ -38,28 +49,47 @@ async function criarPedido(clienteId, produtos) {
     }
   }
 
-  // Uma única consulta para todos os produtos
-  const ids = [...new Set(produtos.map((item) => String(item.produtoId)))];
-  const encontrados = await Produto.find({ _id: { $in: ids } });
-  const mapa = new Map(encontrados.map((produto) => [produto.id, produto]));
+  return Pedido.db.transaction(async (session) => {
+    const ids = [...new Set(produtos.map((item) => String(item.produtoId).toLowerCase()))];
+    const encontrados = await Produto.find({ _id: { $in: ids } }).session(session);
+    const porId = new Map(encontrados.map((produto) => [produto.id, produto]));
+    const quantidades = new Map();
+    const itens = [];
+    let total = 0;
 
-  const itens = [];
-  let total = 0;
+    for (const { produtoId, quantidade, tamanho } of produtos) {
+      const produto = porId.get(String(produtoId).toLowerCase());
+      if (!produto) throw new AppError(`Produto ${produtoId} não encontrado`, 404);
+      if (!produto.tamanhos.includes(tamanho)) {
+        throw new AppError('Tamanho indisponível para o produto', 400);
+      }
 
-  for (const item of produtos) {
-    const produto = mapa.get(String(item.produtoId));
-    if (!produto) {
-      throw new AppError(`Produto ${item.produtoId} não encontrado`, 404);
+      const acumulada = (quantidades.get(produto.id) ?? 0) + quantidade;
+      if (!Number.isSafeInteger(acumulada) || acumulada > produto.estoque) {
+        throw new AppError(`Estoque insuficiente para ${produto.nome}`, 409);
+      }
+      quantidades.set(produto.id, acumulada);
+      itens.push({ produtoId: produto.id, quantidade, tamanho });
+      total += produto.preco * quantidade;
     }
-    if (!produto.tamanhos.includes(item.tamanho)) {
-      throw new AppError('Tamanho indisponível para o produto', 400);
-    }
 
-    itens.push({ produtoId: produto.id, quantidade: item.quantidade, tamanho: item.tamanho });
-    total += produto.preco * item.quantidade;
-  }
+    await Produto.bulkWrite([...quantidades].map(([produtoId, quantidade]) => ({
+      updateOne: { filter: { _id: produtoId }, update: { $inc: { estoque: -quantidade } } },
+    })), { session });
 
-  return Pedido.create({ produtos: itens, clienteId, total });
+    const pedido = new Pedido({ produtos: itens, clienteId, total, estoqueBaixado: true });
+    return pedido.save({ session });
+  });
+}
+
+async function devolverEstoque(pedido, session) {
+  // Pedidos anteriores à baixa de estoque não têm unidades para devolver.
+  if (!pedido.estoqueBaixado || pedido.produtos.length === 0) return;
+
+  await Produto.bulkWrite(pedido.produtos.map(({ produtoId, quantidade }) => ({
+    updateOne: { filter: { _id: produtoId }, update: { $inc: { estoque: quantidade } } },
+  })), { session });
+  pedido.estoqueBaixado = false;
 }
 
 async function atualizarStatus(id, status) {
@@ -70,18 +100,28 @@ async function atualizarStatus(id, status) {
     throw new AppError(`Status inválido. Use: ${STATUS_VALIDOS.join(', ')}`, 400);
   }
 
-  const pedido = await Pedido.findByIdAndUpdate(
-    id,
-    { status },
-    { new: true, runValidators: true }
-  );
-  if (!pedido) throw new AppError('Pedido não encontrado', 404);
-  return pedido;
+  return Pedido.db.transaction(async (session) => {
+    const pedido = await Pedido.findById(id).select('+estoqueBaixado').session(session);
+    if (!pedido) throw new AppError('Pedido não encontrado', 404);
+    if (status === pedido.status) return pedido;
+    if (!PROXIMOS_STATUS[pedido.status]?.includes(status)) {
+      throw new AppError(`O pedido não pode passar de ${pedido.status} para ${status}`, 409);
+    }
+
+    if (status === 'cancelado') await devolverEstoque(pedido, session);
+    pedido.status = status;
+    return pedido.save({ session });
+  });
 }
 
 async function deletarPedido(id) {
-  const pedido = await Pedido.findByIdAndDelete(id);
-  if (!pedido) throw new AppError('Pedido não encontrado', 404);
+  return Pedido.db.transaction(async (session) => {
+    const pedido = await Pedido.findByIdAndDelete(id, { session }).select('+estoqueBaixado');
+    if (!pedido) throw new AppError('Pedido não encontrado', 404);
+    if (pedido.status === 'pendente' || pedido.status === 'confirmado') {
+      await devolverEstoque(pedido, session);
+    }
+  });
 }
 
 module.exports = {
