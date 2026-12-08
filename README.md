@@ -1,126 +1,205 @@
-# Camisa10 — E-commerce de Camisas de Futebol
+# Camisa10 — E-commerce de Camisas de Futebol (branch `master`)
 
-Aplicação de e-commerce desenvolvida como projeto acadêmico. Permite que usuários naveguem por um catálogo de camisas de futebol, adicionem produtos ao carrinho, finalizem compras simuladas e acompanhem seus pedidos. Inclui uma área administrativa completa para gerenciar produtos, categorias e pedidos.
+Loja virtual de camisas de futebol feita como projeto acadêmico. Esta é a **primeira versão** do projeto e reúne duas partes que ainda funcionam **separadas**:
 
-Toda a persistência de dados ocorre no navegador via `localStorage`. Não há servidor ou banco de dados externo.
+- um **frontend em React** que roda sozinho, guardando tudo no `localStorage` do navegador;
+- um **backend em Node.js/Express + MongoDB**, ainda não conectado ao frontend.
+
+> A integração entre os dois foi feita depois, na branch `main`. A interface foi reescrita na branch `projeto-refeito`.
+
+---
+
+## Sumário
+
+- [Visão geral](#visão-geral)
+- [Tecnologias](#tecnologias)
+- [Funcionalidades do frontend](#funcionalidades-do-frontend)
+- [Como rodar o frontend](#como-rodar-o-frontend)
+- [Contas de demonstração](#contas-de-demonstração)
+- [Backend (API)](#backend-api)
+- [Estrutura de pastas](#estrutura-de-pastas)
+- [Limitações desta versão](#limitações-desta-versão)
+
+---
+
+## Visão geral
+
+```
+frontend/  ──►  localStorage do navegador      (funciona sozinho)
+
+backend/   ──►  MongoDB                         (funciona sozinho, testável via Postman/Insomnia)
+```
+
+O site não faz nenhuma chamada para a API nesta branch. Ele carrega um catálogo inicial (`src/data/catalogo.js`) e dados de demonstração (`src/data/demonstracao.js`) e, a partir daí, salva contas, carrinho, pedidos e avaliações no próprio navegador.
 
 ---
 
 ## Tecnologias
 
-| Camada | Tecnologia |
+**Frontend**
+
+| Tecnologia | Uso |
 |---|---|
-| Interface | React 19 |
-| Roteamento | React Router DOM 6 |
-| Build | Vite 8 |
-| Autenticação | bcryptjs 3 (hash de senha no cliente) |
-| Estilização | CSS puro com variáveis customizadas |
-| Persistência | localStorage (Browser Storage API) |
-| Linting | ESLint 10 com plugins React Hooks e React Refresh |
+| React 19 | Componentes e estado com Context API |
+| React Router DOM 6 | Rotas e rotas protegidas por perfil |
+| Vite 8 | Servidor de desenvolvimento e build |
+| bcryptjs | Hash das senhas no próprio navegador |
+| CSS puro | Layout responsivo, sem frameworks |
+| ESLint | Padronização do código |
+
+**Backend**
+
+| Tecnologia | Uso |
+|---|---|
+| Express 5 | API REST |
+| MongoDB + Mongoose 9 | Banco de dados e modelos |
+| jsonwebtoken | Autenticação por token |
+| bcryptjs | Hash de senhas |
+| Zod 4 | Validação dos dados recebidos |
+| dotenv, cors, nodemon | Configuração, CORS e reinício automático |
 
 ---
 
-## Funcionalidades
+## Funcionalidades do frontend
 
 ### Loja
-
-- Página inicial com hero banner e seção de destaques
-- Catálogo de produtos com filtros por liga, modelo e faixa de preço, além de busca por texto
-- Página de produto com seleção de tamanho, controle de quantidade e validação de estoque em tempo real
-- Carrinho de compras persistente entre sessões
-- Checkout com formulário de endereço de entrega e escolha de pagamento (Pix ou Cartão)
-- Histórico de pedidos por cliente com acompanhamento de status
-- Cancelamento de pedido (disponível enquanto o status for "Recebido")
-- Sistema de avaliações liberado após a entrega do pedido
-- Edição de perfil e endereço salvo para compras futuras
+- Página inicial com banner e destaques.
+- Catálogo com filtros por liga, modelo e faixa de preço, além de busca por texto.
+- Página do produto com tamanho (P, M, G, GG), quantidade e checagem de estoque.
+- Carrinho que continua salvo ao fechar o navegador.
+- Checkout com endereço e escolha de pagamento (Pix ou Cartão — **simulado**).
+- Histórico de pedidos com status e cancelamento enquanto o pedido estiver "Recebido".
+- Avaliação do produto liberada depois que o pedido é entregue.
+- Edição de perfil e endereço salvo.
 
 ### Área administrativa (`/admin`)
-
-- Painel com acesso seguro restrito ao perfil `admin`
-- CRUD completo de produtos com campos de preço, tamanho e estoque por variante (P, M, G, GG)
-- CRUD de categorias (ligas), com proteção contra exclusão de categoria em uso
-- Listagem de todos os pedidos com filtro por status e controle de transição de etapas (Recebido → Enviado → Entregue / Cancelado)
-
----
-
-## Pré-requisitos
-
-- Node.js 18 ou superior
-- npm 9 ou superior
+- Acesso só para o perfil `admin`.
+- Painel inicial com atalhos.
+- Produtos: criar, editar e excluir, com estoque por tamanho.
+- Categorias (ligas): criar, editar e excluir — não deixa apagar uma liga que tenha produtos.
+- Pedidos: listar, filtrar por status e avançar a etapa (Recebido → Enviado → Entregue, ou Cancelado).
 
 ---
 
-## Instalação e execução
+## Como rodar o frontend
+
+Pré-requisitos: Node.js 18+ e npm.
 
 ```bash
-# Clone o repositório
 git clone https://github.com/ViniciusBraga9/e-commerce-Camisa-Time.git
-cd e-commerce-Camisa-Time/frontend
-
-# Instale as dependências
+cd e-commerce-Camisa-Time
+git checkout master
+cd frontend
 npm install
-
-# Inicie o servidor de desenvolvimento
 npm run dev
 ```
 
-A aplicação ficará disponível em `http://localhost:5173`.
+Abra `http://localhost:5173`.
 
-### Build de produção
-
-```bash
-npm run build
-```
-
-Os arquivos gerados ficam em `frontend/dist`.
+| Comando | O que faz |
+|---|---|
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Gera a versão de produção em `frontend/dist` |
+| `npm run preview` | Serve o build localmente |
+| `npm run lint` | Roda o ESLint |
 
 ---
 
-## Credenciais de demonstração
+## Contas de demonstração
 
-As contas abaixo são criadas automaticamente no primeiro acesso (dados iniciais do `localStorage`).
+São criadas automaticamente no primeiro acesso. Na tela de login há um botão que preenche a conta de teste.
 
 | Perfil | E-mail | Senha |
 |---|---|---|
-| Cliente | `cliente@camisa10.test` | *(ver campo "Acesso de teste" na tela de login)* |
-| Admin | `admin@camisa10.test` | *(mesma senha do cliente)* |
+| Cliente | `cliente@camisa10.test` | `camisa10` |
+| Admin | `admin@camisa10.test` | `camisa10` |
 
-Para redefinir os dados ao estado inicial, limpe o `localStorage` do navegador (`F12 > Application > Local Storage > Clear`).
+Para voltar ao estado inicial, limpe o `localStorage`: `F12 → Application → Local Storage → Clear`.
 
 ---
 
-## Estrutura do projeto
+## Backend (API)
 
-```
-frontend/
-  public/
-    camisas/          Imagens dos produtos (.webp)
-    ligas/            Logos das ligas
-    marca/            Logotipo e imagens da marca
-    fontes/           Fontes Manrope e Barlow (.woff2)
-  src/
-    components/       Componentes reutilizáveis (Layout, Icone, Interface, Vitrine...)
-    context/          LojaContext e LojaProvider (estado global)
-    data/             Dados iniciais do catálogo e estado de demonstração
-    estilos/          CSS modular (base, layout, catalogo, cliente, admin, responsivo)
-    pages/
-      admin/          Painel administrativo (Administracao, AdminProdutos, AdminCategorias, AdminPedidos)
-    routes/           RotaPrivada (guarda de rota com suporte a perfis)
-    services/         Lógica de negócio (banco, contas, pedidos, endereco, admin)
+A API pode ser executada e testada sozinha, por exemplo com Postman ou Insomnia.
+
+### 1. Configure o `.env`
+
+Crie `backend/src/.env`:
+
+```env
+PORT=3000
+MONGODB_URI=mongodb://localhost:27017/camisa10
+JWT_SECRET=uma-frase-longa-e-secreta
+JWT_EXPIRES_IN=1d
 ```
 
+`MONGODB_URI` e `JWT_SECRET` são obrigatórias; sem elas o servidor não inicia.
+
+### 2. Suba a API
+
+Na raiz do repositório:
+
+```bash
+npm install
+npm run dev     # ou: npm start
+```
+
+### 3. Rotas disponíveis
+
+Base: `http://localhost:3000/api`. 🔒 = precisa do header `Authorization: Bearer <token>`.
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| POST | `/auth/registro` | público | Cadastra cliente |
+| POST | `/auth/login` | público | Login (cliente ou admin) |
+| GET | `/produtos` | público | Lista produtos |
+| GET | `/produtos/:id` | público | Detalhe do produto |
+| POST / PUT / DELETE | `/produtos[/:id]` | 🔒 admin | Gerencia produtos |
+| POST | `/pedidos` | 🔒 cliente | Cria pedido |
+| GET | `/pedidos`, `/pedidos/:id` | 🔒 cliente/admin | Consulta pedidos |
+| PUT / DELETE | `/pedidos/:id` | 🔒 admin | Altera status / exclui |
+| GET / PUT / DELETE | `/clientes[/:id]` | 🔒 admin | Gerencia clientes |
+
+Modelos no MongoDB: **Admin**, **Cliente**, **Produto** e **Pedido**.
+
 ---
 
-## Arquitetura
+## Estrutura de pastas
 
-O estado global é mantido por `LojaContext`, que expõe o objeto `banco` (snapshot do `localStorage`) e a função `alterar`, usada em toda a aplicação para escrever dados de forma síncrona e atualizar o estado React em seguida.
-
-A autenticação é feita inteiramente no cliente: as senhas são armazenadas como hashes bcrypt no `localStorage` e verificadas localmente. A sessão possui data de expiração e é sincronizada entre abas via o evento `storage`.
-
-As rotas privadas (`RotaPrivada`) aceitam um prop `perfil` (`"cliente"` ou `"admin"`) e redirecionam para o login quando não há sessão ativa, ou exibem uma tela de acesso restrito quando o perfil do usuário não corresponde.
+```
+e-commerce-Camisa-Time/
+├── package.json            # dependências e scripts da API
+├── backend/src/
+│   ├── server.js           # inicia a API
+│   ├── app.js              # Express + rotas
+│   ├── config/             # conexão com MongoDB
+│   ├── routes/             # rotas
+│   ├── controllers/        # entrada e saída das requisições
+│   ├── services/           # regras de negócio
+│   ├── models/             # schemas Mongoose
+│   ├── validators/         # schemas Zod
+│   ├── middleware/         # autenticação, validação, erros
+│   └── utils/              # AppError
+└── frontend/
+    ├── public/             # camisas, ligas, marca e fontes
+    └── src/
+        ├── context/        # LojaContext / LojaProvider (estado global)
+        ├── data/           # catálogo inicial e dados de demonstração
+        ├── services/       # banco (localStorage), contas, pedidos, admin, endereço
+        ├── routes/         # RotaPrivada
+        ├── pages/          # telas da loja
+        ├── pages/admin/    # Administracao, AdminProdutos, AdminCategorias, AdminPedidos
+        ├── components/     # Layout, Vitrine, Avaliacoes, Icone...
+        └── estilos/        # CSS por área
+```
 
 ---
 
-## Observações
+## Limitações desta versão
 
-Este projeto foi desenvolvido com fins educacionais. O fluxo de pagamento é simulado e nenhum dado real é transmitido ou armazenado em servidor.
+- Frontend e backend não se comunicam.
+- Como os dados ficam no navegador, cada pessoa/navegador vê a sua própria loja.
+- A senha é verificada no navegador — serve só para demonstração.
+- O pagamento é simulado.
+
+Projeto com fins educacionais.
