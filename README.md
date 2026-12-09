@@ -122,20 +122,7 @@ Para voltar ao estado inicial, limpe o `localStorage`: `F12 → Application → 
 
 A API pode ser executada e testada sozinha, por exemplo com Postman ou Insomnia.
 
-### 1. Configure o `.env`
-
-Crie `backend/src/.env`:
-
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/camisa10
-JWT_SECRET=uma-frase-longa-e-secreta
-JWT_EXPIRES_IN=1d
-```
-
-`MONGODB_URI` e `JWT_SECRET` são obrigatórias; sem elas o servidor não inicia.
-
-### 2. Suba a API
+### 1. Suba a API
 
 Na raiz do repositório:
 
@@ -144,7 +131,7 @@ npm install
 npm run dev     # ou: npm start
 ```
 
-### 3. Rotas disponíveis
+### 2. Rotas disponíveis
 
 Base: `http://localhost:3000/api`. 🔒 = precisa do header `Authorization: Bearer <token>`.
 
