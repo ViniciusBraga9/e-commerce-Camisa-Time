@@ -84,30 +84,6 @@ O **carrinho** continua salvo só no navegador; ele vira pedido na API quando o 
 - Node.js 18 ou superior e npm
 - Um MongoDB rodando (local ou no MongoDB Atlas)
 
----
-
-## Configuração do `.env`
-
-Crie o arquivo `backend/src/.env` (é desse caminho que o `server.js` lê as variáveis):
-
-```env
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/camisa10
-JWT_SECRET=troque-por-uma-frase-longa-e-secreta
-JWT_EXPIRES_IN=1d
-```
-
-| Variável | Obrigatória | Descrição |
-|---|---|---|
-| `PORT` | não | Porta da API (padrão `3000`) |
-| `MONGODB_URI` | **sim** | Endereço de conexão do MongoDB |
-| `JWT_SECRET` | **sim** | Chave usada para assinar os tokens; a API não sobe sem ela |
-| `JWT_EXPIRES_IN` | não | Validade do token (ex.: `1d`, `12h`) |
-
-> ⚠️ O `.env` está no `.gitignore` e **não deve ir para o GitHub**.
-
----
-
 ## Como rodar
 
 São dois terminais: um para a API e outro para o site.
