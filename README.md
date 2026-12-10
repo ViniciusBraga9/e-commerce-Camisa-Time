@@ -10,7 +10,6 @@ Loja virtual de camisas de futebol feita como projeto acadêmico. Nesta branch o
 
 - [Como o projeto funciona](#como-o-projeto-funciona)
 - [Tecnologias](#tecnologias)
-- [Funcionalidades](#funcionalidades)
 - [Pré-requisitos](#pré-requisitos)
 - [Como rodar](#como-rodar)
 - [Endpoints da API](#endpoints-da-api)
