@@ -12,12 +12,9 @@ Loja virtual de camisas de futebol feita como projeto acadêmico. Nesta branch o
 - [Tecnologias](#tecnologias)
 - [Funcionalidades](#funcionalidades)
 - [Pré-requisitos](#pré-requisitos)
-- [Configuração do `.env`](#configuração-do-env)
 - [Como rodar](#como-rodar)
-- [Criando o primeiro administrador](#criando-o-primeiro-administrador)
 - [Endpoints da API](#endpoints-da-api)
 - [Estrutura de pastas](#estrutura-de-pastas)
-- [Status da integração](#status-da-integração)
 
 ---
 
@@ -114,20 +111,6 @@ Abra `http://localhost:5173`.
 
 ---
 
-## Criando o primeiro administrador
-
-O cadastro pelo site cria sempre um **cliente**. Para ter um admin, rode o script incluído:
-
-```bash
-node backend/src/criarAdmin.js
-```
-
-Ele cria o usuário `admin@teste.com` com senha `123456` no banco configurado no `.env`. Depois é só entrar pelo `/login` normalmente — a API reconhece que é um admin e devolve o token com esse perfil.
-
-> Troque essa senha em qualquer ambiente que não seja o seu computador.
-
----
-
 ## Endpoints da API
 
 Base: `http://localhost:3000/api`. As rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`.
@@ -198,18 +181,6 @@ e-commerce-Camisa-Time/
         ├── components/       # Layout, Vitrine, Icone, Endereco...
         └── estilos/          # CSS separado por área
 ```
-
----
-
-## Status da integração
-
-A branch está em transição do modo "tudo no navegador" para o modo com API:
-
-- ✅ Login, cadastro, perfil, catálogo, carrinho, checkout e pedidos do cliente já usam a API.
-- 🚧 Algumas telas do painel admin (`Painel`, `ProdutosAdmin`, `ProdutoForm`, `CategoriasAdmin`, `PedidosAdmin`, `PedidoAdmin`) ainda usam as funções antigas baseadas em `localStorage` e precisam ser migradas para `services/admin.js`.
-- 🚧 O backend ainda não tem modelo de **categoria/liga** nem guarda o endereço e a forma de pagamento no pedido.
-- 🚧 Os status do backend (`pendente`, `confirmado`…) são diferentes dos usados nas telas antigas (`Recebido`, `Enviado`…).
-- Os arquivos `AdminProdutos.jsx`, `AdminCategorias.jsx` e `AdminPedidos.jsx` já falam com a API, mas ainda não estão ligados às rotas.
 
 ---
 
