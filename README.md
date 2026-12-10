@@ -181,9 +181,3 @@ e-commerce-Camisa-Time/
         ├── components/       # Layout, Vitrine, Icone, Endereco...
         └── estilos/          # CSS separado por área
 ```
-
----
-
-## Observações
-
-Projeto com fins educacionais. O pagamento é simulado e nenhum dado financeiro real é processado.
