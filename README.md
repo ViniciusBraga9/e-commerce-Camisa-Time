@@ -52,30 +52,6 @@ O **carrinho** continua salvo só no navegador; ele vira pedido na API quando o 
 
 ---
 
-## Funcionalidades
-
-### Loja (cliente)
-- Página inicial com banner e destaques.
-- Catálogo com filtro por liga, faixa de preço e busca por texto (produtos vindos da API).
-- Página do produto com escolha de tamanho (P, M, G, GG) e quantidade.
-- Carrinho salvo no navegador entre sessões.
-- Checkout com endereço de entrega e escolha de pagamento (Pix ou Cartão — **simulado**).
-- Lista de pedidos do cliente e detalhe de cada pedido.
-- Cancelamento de pedido pelo próprio cliente.
-- Edição de perfil (`PUT /api/clientes/me`).
-
-### Regras de negócio no backend
-- Ao criar um pedido, a API confere o estoque e já dá baixa nas unidades.
-- Ao cancelar, as unidades voltam para o estoque.
-- Status do pedido: `pendente` → `confirmado` → `enviado` → `entregue` (ou `cancelado`).
-- Só administradores podem criar, editar ou excluir produtos e alterar status de pedidos.
-
-### Área administrativa (`/admin`)
-- Acesso restrito a usuários com perfil `admin`.
-- Telas de painel, produtos, categorias e pedidos (veja [Status da integração](#status-da-integração)).
-
----
-
 ## Pré-requisitos
 
 - Node.js 18 ou superior e npm
