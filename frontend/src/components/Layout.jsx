@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
 import Icone from './Icone'
 
 export default function Layout() {
-  const { carrinho, usuario, sair } = useLoja()
+  const { banco, usuario, alterar } = useLoja()
+  const navigate = useNavigate()
   const [menu, setMenu] = useState(false)
   const { pathname, search, hash } = useLocation()
   const ultima = useRef(pathname)
-  const total = carrinho.reduce((soma, item) => soma + item.quantidade, 0)
+  const total = banco.carrinho.reduce((soma, item) => soma + item.quantidade, 0)
+  const admin = usuario?.perfil === 'admin'
   const retro =
     pathname === '/produtos' && new URLSearchParams(search).get('modelo') === 'Retrô'
 
@@ -23,6 +25,15 @@ export default function Layout() {
 
   function fecharMenu() {
     setMenu(false)
+  }
+
+  // Encerra a sessão do administrador e leva para a página de login.
+  function sairDoAdmin() {
+    fecharMenu()
+    alterar((bancoAtual) => {
+      bancoAtual.sessao = null
+    })
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -63,30 +74,33 @@ export default function Layout() {
             >
               <Icone nome="busca" />
             </Link>
-            {usuario && (
-              <>
-                <Link
-                  className="icone-link"
-                  to="/perfil"
-                  aria-label="Meu perfil"
-                  onClick={fecharMenu}
-                >
-                  <Icone nome="pessoa" />
-                </Link>
-                <button
-                  className="icone-link"
-                  aria-label="Sair"
-                  onClick={() => { sair(); fecharMenu() }}
-                >
-                  <Icone nome="fechar" />
-                </button>
-              </>
+            {/* O botão do painel aparece somente para o administrador. */}
+            {admin && (
+              <Link
+                to="/admin"
+                className="carrinho-link"
+                aria-label="Painel administrativo"
+                onClick={fecharMenu}
+              >
+                <Icone nome="painel" tamanho={19} />
+                <span>Admin</span>
+              </Link>
             )}
-            {!usuario && (
+            {admin && (
+              <button
+                type="button"
+                className="carrinho-link"
+                aria-label="Sair do painel e entrar novamente"
+                onClick={sairDoAdmin}
+              >
+                <span>Sair</span>
+              </button>
+            )}
+            {usuario && !admin && (
               <Link
                 className="icone-link"
-                to="/login"
-                aria-label="Entrar"
+                to="/perfil"
+                aria-label="Meu perfil"
                 onClick={fecharMenu}
               >
                 <Icone nome="pessoa" />
@@ -130,6 +144,7 @@ export default function Layout() {
             <Link to="/produtos">Catálogo</Link>
             <Link to="/pedidos">Meus pedidos</Link>
             <Link to="/perfil">Meu perfil</Link>
+            <a href="/creditos.txt">Créditos</a>
           </nav>
         </div>
       </footer>
