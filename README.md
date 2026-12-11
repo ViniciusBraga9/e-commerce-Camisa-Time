@@ -32,30 +32,6 @@ backend/   ──►  MongoDB                         (funciona sozinho, testáv
 
 ---
 
-## Como rodar o frontend
-
-Pré-requisitos: Node.js 18+ e npm.
-
-```bash
-git clone https://github.com/ViniciusBraga9/e-commerce-Camisa-Time.git
-cd e-commerce-Camisa-Time
-git checkout master
-cd frontend
-npm install
-npm run dev
-```
-
-Abra `http://localhost:5173`.
-
-| Comando | O que faz |
-|---|---|
-| `npm run dev` | Servidor de desenvolvimento |
-| `npm run build` | Gera a versão de produção em `frontend/dist` |
-| `npm run preview` | Serve o build localmente |
-| `npm run lint` | Roda o ESLint |
-
----
-
 ## Contas de demonstração
 
 São criadas automaticamente no primeiro acesso. Na tela de login há um botão que preenche a conta de teste.
@@ -130,14 +106,3 @@ e-commerce-Camisa-Time/
         ├── components/     # Layout, Vitrine, Avaliacoes, Icone...
         └── estilos/        # CSS por área
 ```
-
----
-
-## Limitações desta versão
-
-- Frontend e backend não se comunicam.
-- Como os dados ficam no navegador, cada pessoa/navegador vê a sua própria loja.
-- A senha é verificada no navegador — serve só para demonstração.
-- O pagamento é simulado.
-
-Projeto com fins educacionais.
