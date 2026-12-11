@@ -151,7 +151,7 @@ npm install
 npm run dev
 ```
  
-Abra **http://localhost:5173** no navegador.
+Abra **http://localhost:3000** no navegador.
  
 ### Scripts disponíveis
  
