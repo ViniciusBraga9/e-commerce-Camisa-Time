@@ -2,50 +2,22 @@
 
 Loja virtual de camisas de futebol feita como projeto acadêmico. Esta é a **primeira versão** do projeto e reúne duas partes que ainda funcionam **separadas**:
 
-- um **frontend em React** que roda sozinho, guardando tudo no `localStorage` do navegador;
 - um **backend em Node.js/Express + MongoDB**, ainda não conectado ao frontend.
 
 > A integração entre os dois foi feita depois, na branch `main`. A interface foi reescrita na branch `projeto-refeito`.
 
 ---
 
-## Sumário
-
-- [Visão geral](#visão-geral)
-- [Tecnologias](#tecnologias)
-- [Funcionalidades do frontend](#funcionalidades-do-frontend)
-- [Como rodar o frontend](#como-rodar-o-frontend)
-- [Contas de demonstração](#contas-de-demonstração)
-- [Backend (API)](#backend-api)
-- [Estrutura de pastas](#estrutura-de-pastas)
-- [Limitações desta versão](#limitações-desta-versão)
-
----
-
 ## Visão geral
 
 ```
-frontend/  ──►  localStorage do navegador      (funciona sozinho)
-
 backend/   ──►  MongoDB                         (funciona sozinho, testável via Postman/Insomnia)
 ```
-
-O site não faz nenhuma chamada para a API nesta branch. Ele carrega um catálogo inicial (`src/data/catalogo.js`) e dados de demonstração (`src/data/demonstracao.js`) e, a partir daí, salva contas, carrinho, pedidos e avaliações no próprio navegador.
 
 ---
 
 ## Tecnologias
 
-**Frontend**
-
-| Tecnologia | Uso |
-|---|---|
-| React 19 | Componentes e estado com Context API |
-| React Router DOM 6 | Rotas e rotas protegidas por perfil |
-| Vite 8 | Servidor de desenvolvimento e build |
-| bcryptjs | Hash das senhas no próprio navegador |
-| CSS puro | Layout responsivo, sem frameworks |
-| ESLint | Padronização do código |
 
 **Backend**
 
@@ -57,27 +29,6 @@ O site não faz nenhuma chamada para a API nesta branch. Ele carrega um catálog
 | bcryptjs | Hash de senhas |
 | Zod 4 | Validação dos dados recebidos |
 | dotenv, cors, nodemon | Configuração, CORS e reinício automático |
-
----
-
-## Funcionalidades do frontend
-
-### Loja
-- Página inicial com banner e destaques.
-- Catálogo com filtros por liga, modelo e faixa de preço, além de busca por texto.
-- Página do produto com tamanho (P, M, G, GG), quantidade e checagem de estoque.
-- Carrinho que continua salvo ao fechar o navegador.
-- Checkout com endereço e escolha de pagamento (Pix ou Cartão — **simulado**).
-- Histórico de pedidos com status e cancelamento enquanto o pedido estiver "Recebido".
-- Avaliação do produto liberada depois que o pedido é entregue.
-- Edição de perfil e endereço salvo.
-
-### Área administrativa (`/admin`)
-- Acesso só para o perfil `admin`.
-- Painel inicial com atalhos.
-- Produtos: criar, editar e excluir, com estoque por tamanho.
-- Categorias (ligas): criar, editar e excluir — não deixa apagar uma liga que tenha produtos.
-- Pedidos: listar, filtrar por status e avançar a etapa (Recebido → Enviado → Entregue, ou Cancelado).
 
 ---
 
