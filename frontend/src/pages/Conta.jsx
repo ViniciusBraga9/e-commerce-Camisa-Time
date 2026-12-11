@@ -3,12 +3,18 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
 import { Campo, Erro } from '../components/Interface'
 import Icone from '../components/Icone'
-import { emailValido, registrar, login } from '../services/contas'
+import { esperar, lerBanco } from '../services/banco'
+import {
+  conferirLogin,
+  emailValido,
+  prepararCadastro,
+  salvarCadastro,
+} from '../services/contas'
 
 export default function Conta({ cadastro = false }) {
   const { state } = useLocation()
   const navegar = useNavigate()
-  const { usuario, entrar } = useLoja()
+  const { usuario, alterar } = useLoja()
   const [form, setForm] = useState({
     nome: '',
     email: state?.email || '',
@@ -19,15 +25,22 @@ export default function Conta({ cadastro = false }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const voltar =
-    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : '/perfil'
-  if (usuario) return <Navigate to={voltar} replace />
+    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : ''
+
+  // Cada perfil só pode voltar para páginas da própria área.
+  function destino(perfil) {
+    const paraAdmin = voltar.startsWith('/admin')
+    if (perfil === 'admin') return paraAdmin ? voltar : '/admin'
+    return voltar && !paraAdmin ? voltar : '/perfil'
+  }
+
+  if (usuario) return <Navigate to={destino(usuario.perfil)} replace />
 
   function mudar(nome, valor) {
     setForm({ ...form, [nome]: valor })
     setErros({ ...erros, [nome]: '' })
     setErro('')
   }
-
   async function enviar(evento) {
     evento.preventDefault()
     if (enviando) return
@@ -47,16 +60,22 @@ export default function Conta({ cadastro = false }) {
     setErro('')
     setEnviando(true)
     try {
+      await esperar()
       if (cadastro) {
-        await registrar(form.nome, form.email, form.senha)
+        const novo = await prepararCadastro(form.nome, form.email, form.senha)
+        alterar((bancoAtual) => salvarCadastro(bancoAtual, novo))
         navegar('/login', {
           replace: true,
-          state: { voltar, email: form.email, aviso: 'Conta criada. Entre para continuar.' },
+          state: { voltar, email: novo.email, aviso: 'Conta criada. Entre para continuar.' },
         })
       } else {
-        const usr = await login(form.email, form.senha)
-        entrar(usr)
-        navegar(voltar, { replace: true })
+        const dados = lerBanco()
+        const id = await conferirLogin(dados, form.email, form.senha)
+        const { perfil } = dados.usuarios.find((conta) => conta.id === id)
+        alterar((bancoAtual) => {
+          bancoAtual.sessao = { id, expiraEm: Date.now() + 8 * 60 * 60 * 1000 }
+        })
+        navegar(destino(perfil), { replace: true })
       }
     } catch (falha) {
       setErro(falha.message)
@@ -75,7 +94,7 @@ export default function Conta({ cadastro = false }) {
         <h1>{cadastro ? 'Criar conta' : 'Entrar'}</h1>
         <p className="suave">
           {cadastro
-            ? 'Preencha seus dados para criar uma conta.'
+            ? 'Use dados fictícios para testar a loja.'
             : voltar === '/checkout'
               ? 'Seu carrinho está salvo. Entre para finalizar a compra.'
               : 'Acesse seus pedidos e os dados do seu perfil.'}
@@ -143,6 +162,18 @@ export default function Conta({ cadastro = false }) {
             {cadastro ? 'Entrar' : 'Criar conta'}
           </Link>
         </p>
+        {!cadastro && (
+          <button
+            className="link teste"
+            onClick={() => {
+              setForm({ ...form, email: 'cliente@camisa10.test', senha: 'camisa10' })
+              setErro('')
+              setErros({})
+            }}
+          >
+            Preencher com a conta de teste
+          </button>
+        )}
       </section>
     </div>
   )
