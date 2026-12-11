@@ -274,9 +274,4 @@ e-commerce-Camisa-Time/
  
 ---
  
-## 👨‍💻 Autor
- 
-**Vinicius** — estudante de Sistemas de Informação na UNIFACISA
- 
-[![GitHub](https://img.shields.io/badge/GitHub-ViniciusBraga9-181717?logo=github)](https://github.com/ViniciusBraga9)
  
