@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLoja } from '../context/LojaContext'
 import Icone from './Icone'
 
 export default function Layout() {
-  const { banco, usuario } = useLoja()
+  const { banco, usuario, alterar } = useLoja()
+  const navigate = useNavigate()
   const [menu, setMenu] = useState(false)
   const { pathname, search, hash } = useLocation()
   const ultima = useRef(pathname)
   const total = banco.carrinho.reduce((soma, item) => soma + item.quantidade, 0)
+  const admin = usuario?.perfil === 'admin'
   const retro =
     pathname === '/produtos' && new URLSearchParams(search).get('modelo') === 'Retrô'
 
@@ -23,6 +25,15 @@ export default function Layout() {
 
   function fecharMenu() {
     setMenu(false)
+  }
+
+  // Encerra a sessão do administrador e leva para a página de login.
+  function sairDoAdmin() {
+    fecharMenu()
+    alterar((bancoAtual) => {
+      bancoAtual.sessao = null
+    })
+    navigate('/login', { replace: true })
   }
 
   return (
@@ -63,7 +74,29 @@ export default function Layout() {
             >
               <Icone nome="busca" />
             </Link>
-            {usuario && (
+            {/* O botão do painel aparece somente para o administrador. */}
+            {admin && (
+              <Link
+                to="/admin"
+                className="carrinho-link"
+                aria-label="Painel administrativo"
+                onClick={fecharMenu}
+              >
+                <Icone nome="painel" tamanho={19} />
+                <span>Admin</span>
+              </Link>
+            )}
+            {admin && (
+              <button
+                type="button"
+                className="carrinho-link"
+                aria-label="Sair do painel e entrar novamente"
+                onClick={sairDoAdmin}
+              >
+                <span>Sair</span>
+              </button>
+            )}
+            {usuario && !admin && (
               <Link
                 className="icone-link"
                 to="/perfil"

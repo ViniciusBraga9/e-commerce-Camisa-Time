@@ -25,8 +25,16 @@ export default function Conta({ cadastro = false }) {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const voltar =
-    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : '/perfil'
-  if (usuario) return <Navigate to={voltar} replace />
+    state?.voltar?.startsWith('/') && !state.voltar.startsWith('//') ? state.voltar : ''
+
+  // Cada perfil só pode voltar para páginas da própria área.
+  function destino(perfil) {
+    const paraAdmin = voltar.startsWith('/admin')
+    if (perfil === 'admin') return paraAdmin ? voltar : '/admin'
+    return voltar && !paraAdmin ? voltar : '/perfil'
+  }
+
+  if (usuario) return <Navigate to={destino(usuario.perfil)} replace />
 
   function mudar(nome, valor) {
     setForm({ ...form, [nome]: valor })
@@ -61,11 +69,13 @@ export default function Conta({ cadastro = false }) {
           state: { voltar, email: novo.email, aviso: 'Conta criada. Entre para continuar.' },
         })
       } else {
-        const id = await conferirLogin(lerBanco(), form.email, form.senha)
+        const dados = lerBanco()
+        const id = await conferirLogin(dados, form.email, form.senha)
+        const { perfil } = dados.usuarios.find((conta) => conta.id === id)
         alterar((bancoAtual) => {
           bancoAtual.sessao = { id, expiraEm: Date.now() + 8 * 60 * 60 * 1000 }
         })
-        navegar(voltar, { replace: true })
+        navegar(destino(perfil), { replace: true })
       }
     } catch (falha) {
       setErro(falha.message)
